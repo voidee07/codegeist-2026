@@ -2,7 +2,7 @@
 
 Atlassian Codegeist 2026: *Build with context. Ship with confidence.* A Forge app that uses Atlassian context (Jira, Confluence, JSM, Bitbucket, Teamwork Graph, Rovo) to help teams act.
 
-> Status: ideation. Track and idea not yet chosen.
+> Status: design. Idea: **Change Ripple** (Specialized Industries, manufacturing). See [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Key dates
 - **Submission deadline:** Tue Dec 22, 2026, 12:00 PM PT (Dec 23, 1:30 AM IST)
