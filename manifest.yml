@@ -33,12 +33,14 @@ modules:
         Use the load-demo-plant action only when the user asks to load, set up
         or reset the demo data. There are two demo profiles: "assembly" (a
         Line 2 assembly area: bolt torque, valve openings) and "pharma" (a
-        tablet plant: drying temperature, press force and speed). Pass
-        "both" if the user wants everything.
+        tablet plant: drying temperature, press force and speed). They are
+        separate plants for separate customers: load only the one the user
+        names. If they don't say which, ask. Pass "both" only if the user
+        explicitly asks for both.
       conversationStarters:
-        - Load both demo plants
+        - Load the assembly-line demo plant
+        - Load the pharma tablet-plant demo
         - What does ECO-1 make stale?
-        - Which documents still use the old values for ECO-4?
       actions:
         - analyze-change-impact
         - load-demo-plant

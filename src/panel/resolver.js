@@ -9,7 +9,9 @@
  *   decisions:<KEY>  Include / Skip decisions with reasons
  *   tasks:<KEY>      revision task per Confluence page
  */
-import Resolver from '@forge/resolver';
+// Named import: the package is CommonJS, and its default export does not
+// survive ESM bundling ("Resolver is not a constructor" at startup).
+import { makeResolver } from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import { jira } from '../atlassian/client.js';
 import { analyzeChange, evidenceChips, dedupeSiblings } from '../actions/analyze.js';
@@ -17,7 +19,7 @@ import { pageStatus } from '../core/staleness.js';
 import { withDecisions, readiness, pagesNeedingTasks, revisionTaskDescription, SKIP_REASONS } from '../core/review.js';
 import { logLine, logError, since } from '../core/log.js';
 
-const resolver = new Resolver();
+const handlers = {};
 
 const issueKeyOf = (context) => {
   const key = context?.extension?.issue?.key;
@@ -94,7 +96,7 @@ async function buildView(issueKey, { refresh = false } = {}) {
   };
 }
 
-resolver.define('getReview', async ({ payload, context }) => {
+handlers.getReview = async ({ payload, context }) => {
   const issueKey = issueKeyOf(context);
   try {
     return await buildView(issueKey, { refresh: Boolean(payload?.refresh) });
@@ -102,9 +104,9 @@ resolver.define('getReview', async ({ payload, context }) => {
     logError('panel', error, { eco: issueKey });
     return { issueKey, status: 'error', message: error.message };
   }
-});
+};
 
-resolver.define('setDecision', async ({ payload, context }) => {
+handlers.setDecision = async ({ payload, context }) => {
   const issueKey = issueKeyOf(context);
   const { findingId, decision, reason } = payload || {};
   if (!findingId || !['include', 'skip', null].includes(decision ?? null)) {
@@ -128,9 +130,9 @@ resolver.define('setDecision', async ({ payload, context }) => {
   await kvs.set(key, decisions);
   logLine('panel-decision', { eco: issueKey, decision: decision ?? 'reset', reason });
   return buildView(issueKey);
-});
+};
 
-resolver.define('createRevisionTasks', async ({ context }) => {
+handlers.createRevisionTasks = async ({ context }) => {
   const issueKey = issueKeyOf(context);
   const projectKey = context.extension.project?.key || issueKey.split('-')[0];
   const start = Date.now();
@@ -170,6 +172,6 @@ resolver.define('createRevisionTasks', async ({ context }) => {
 
   const view = await buildView(issueKey);
   return { ...view, created, failed };
-});
+};
 
-export const panelHandler = resolver.getDefinitions();
+export const panelHandler = makeResolver(handlers);
