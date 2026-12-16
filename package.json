@@ -4,5 +4,13 @@
   "description": "Change Ripple: finds Confluence SOPs made stale by Jira engineering changes",
   "main": "index.js",
   "private": true,
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "forge lint"
+  }
 }
