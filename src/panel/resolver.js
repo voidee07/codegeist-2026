@@ -18,7 +18,7 @@ import { evidenceChips, dedupeSiblings } from '../actions/analyze.js';
 import { pageStatus } from '../core/staleness.js';
 import { withDecisions, readiness, SKIP_REASONS } from '../core/review.js';
 import { logLine, logError } from '../core/log.js';
-import { loadAnalysis, createRevisionTasks } from '../review/service.js';
+import { loadAnalysis, createRevisionTasks, saveReadiness } from '../review/service.js';
 
 const handlers = {};
 
@@ -41,6 +41,8 @@ async function buildView(issueKey, { refresh = false } = {}) {
 
   const pages = withDecisions(analysis, decisions);
   const ready = readiness(pages, tasks, doneKeys);
+  // Analyses cached before the release gate existed have no snapshot yet.
+  if (!(await kvs.get(`readiness:${issueKey}`))) await saveReadiness(issueKey, analysis);
 
   return {
     issueKey,
@@ -108,6 +110,7 @@ handlers.setDecision = async ({ payload, context }) => {
     delete decisions[findingId];
   }
   await kvs.set(key, decisions);
+  await saveReadiness(issueKey);
   logLine('panel-decision', { eco: issueKey, decision: decision ?? 'reset', reason });
   return buildView(issueKey);
 };

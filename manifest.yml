@@ -149,6 +149,29 @@ modules:
       render: native
       title: Change Ripple
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:workflowValidator:
+    - key: change-ripple-release-gate
+      name: Change Ripple release gate
+      description: Blocks the transition while affected documents have undecided findings, no revision task, or open revision tasks.
+      function: releaseGateFn
+      projectTypes:
+        - company-managed
+        - team-managed
+  trigger:
+    - key: change-edited-trigger
+      function: changeEditedFn
+      events:
+        - avi:jira:updated:issue
+  confluence:contentBylineItem:
+    - key: change-ripple-byline
+      resource: byline
+      resolver:
+        function: byline-resolver
+      render: native
+      title: Change Ripple
+      tooltip: Engineering changes affecting this page
+      dynamicProperties:
+        function: bylinePropsFn
   llm:
     - key: review-check-llm
       model:
@@ -158,6 +181,14 @@ modules:
       handler: index.panelHandler
     - key: addEquipmentToChange
       handler: index.addEquipmentToChange
+    - key: releaseGateFn
+      handler: index.validateRelease
+    - key: changeEditedFn
+      handler: index.onIssueUpdated
+    - key: byline-resolver
+      handler: index.bylineHandler
+    - key: bylinePropsFn
+      handler: index.bylineProperties
     - key: createTasksFn
       handler: index.createRevisionTasksAction
     - key: analyzeChangeImpact
@@ -167,6 +198,8 @@ modules:
 resources:
   - key: panel
     path: src/frontend/panel.jsx
+  - key: byline
+    path: src/frontend/byline.jsx
 app:
   runtime:
     name: nodejs26.x

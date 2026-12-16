@@ -1,38 +1,74 @@
-# Codegeist 2026 entry
+# Change Ripple
 
-Atlassian Codegeist 2026: *Build with context. Ship with confidence.* A Forge app that uses Atlassian context (Jira, Confluence, JSM, Bitbucket, Teamwork Graph, Rovo) to help teams act.
+**When an engineering change updates a setting, Change Ripple finds every SOP, work instruction and checklist that still states the old value, down to the exact step or table row. It then gets each one fixed before the change is released.**
 
-> Status: design. Idea: **Change Ripple** (Specialized Industries, manufacturing). See [docs/DESIGN.md](docs/DESIGN.md).
+A Forge app for Jira and Confluence with a Rovo agent. Codegeist 2026 entry: Specialized Industries track (manufacturing), Rovo Agent bonus.
 
-## Key dates
-- **Submission deadline:** Tue Dec 22, 2026, 12:00 PM PT (Dec 23, 1:30 AM IST)
-- Judging: Jan 5 – Feb 3, 2027 · Winners: ~Feb 15, 2027
+## The problem
 
-## Hard requirements
-- Forge app (`manifest.yml` + at least one Forge module) connected to at least one Atlassian product
-- Installation link for judges ("start sharing your app"), plus full setup instructions
-- Public YouTube demo under 5 min, showing the app working end to end, no copyrighted music
-- Text description, an explanation of the tech requirement, and the chosen track and bonus
+A plant raises an engineering change (ECO) such as "FL-208 bolt torque 12 → 14 Nm". The change is approved in Jira, but the shop floor works from Confluence SOPs, torque tables, PM checklists and handover notes that still say 12 Nm. Finding them means searching by hand, and a missed one means the old value is used on the line.
 
-## Tracks (1st $15k / 2nd $8k / 3rd $5k each)
-Software Teams · Business Teams · Specialized Industries
+## What it does
 
-## Bonuses ($1.5k × 6 each; max 1 per project)
-Rovo agents (`rovo:agent` / `rovo:agentConnector` / `rovo:skill` / `rovo:action`) · Atlassian MCP (`rovo:mcp`) · Teamwork Graph · Marketplace listing
+| Where | What you get |
+|---|---|
+| **Rovo agent** "Change Ripple" | Ask *"What does ECO-1 make stale?"* It lists each affected page and the step or row, the current text, a suggested rewrite and the evidence, plus related equipment that shares the old value. It can add confirmed equipment to the change, create revision tasks and load a demo plant. |
+| **Jira panel** on the change | Findings per page with evidence chips and **Include / Skip** (with a reason), a release-readiness banner, and **Create revision tasks**: one task per page, assigned to the page owner and linked to the change. |
+| **Workflow gate** (validator) | Blocks *Implemented* (or any transition you add it to) while findings are undecided, pages lack a task, or tasks are still open. |
+| **Confluence badge** (byline) | "Outdated by ECO-1" on affected pages, re-checked live, so it clears as soon as the page is fixed. |
 
-## Judging (20% each)
-Tech implementation · Design · Potential impact · Innovation · Presentation
+### How it decides
 
-## Dev environment
-- Demo site: https://one-atlas-ffuo.atlassian.net (Jira + Confluence + JSM + Rovo, expires 2027-03-16)
-- App: `change-ripple`, installed from the `development` environment on Jira and Confluence
-- Requires Node ≥ 22.23 for Forge CLI 16
+It uses rules, not guesses. Every finding has an explainable evidence score (see [docs/DESIGN.md](docs/DESIGN.md) D13–D23):
+- **Equipment:** the tag in any spelling (FL-208, FL 208, fl208), or an alias from the equipment register ("Flange 208"). Look-alikes (FL-208A) don't match.
+- **Parameter:** the parameter or a synonym (torque, tighten…).
+- **Old value:** with its unit, including converted units (12 Nm = 8.85 ft·lb, 60 °C = 140 °F, bar/psi).
+- **Buckets:** **Stale** (all signals in one step or row), **Needs review** (ranges like 10–14 Nm, history lines, or equipment only implied by "all Line 2"), **Mention**, **Up to date**.
+- **Scope:** it never widens a change by itself. The same value on *other* equipment is offered as related equipment for you to confirm.
 
-## Dev setup
+There's no paid key and no data leaves Atlassian. An optional Forge LLM second opinion on *Needs review* findings exists behind a flag and is off by default.
+
+## Try it (judges)
+
+1. **Install** the app from the installation link (Jira required, Confluence too). Use a site with Rovo enabled.
+2. **Load a demo plant.** Open Rovo chat, pick the **Change Ripple** agent and say *"Load the assembly-line demo plant"* (or *"…pharma tablet-plant demo"*). It creates a Confluence space of SOPs and a Jira project **ECO** with two example changes. Wait about a minute for search to index the pages.
+3. **Ask the agent** *"What does ECO-1 make stale?"*. When it asks about FL-305, answer **"Yes, add FL-305"** or **"No"**.
+4. **Open ECO-1 in Jira** and click the **Change Ripple** app icon to add the panel. Include or skip the findings, then click **Create revision tasks**.
+5. **Open a flagged page** in Confluence (e.g. *SOP-017 Flange assembly*). The byline shows **Outdated by ECO-1**. Change 12 Nm to 14 Nm and reload: the badge clears.
+6. **Optional, the release gate.** Jira settings → Work items → Workflows → edit the ECO project's workflow → add the **Change Ripple release gate** validator to the transition into *Done* (or *Implemented*). Moving ECO-1 there is then blocked until every revision task is closed.
+
+To refresh demo pages after an update, say *"Refresh the assembly demo plant"*.
+
+## Architecture
+
 ```
-npm install -g @forge/cli
-forge login
-forge create      # scaffold
-forge deploy && forge install
-forge tunnel      # live dev
+Rovo agent ── actions ──┐
+Jira panel ── resolver ─┼─> review service ─> analysis engine (pure JS, src/core)
+Workflow validator ─────┤        │                ├─ facts from the ECO change table
+Issue-updated trigger ──┘        │                ├─ targeted CQL search + alias search
+                                 │                ├─ page split into steps / rows
+                                 │                └─ evidence scoring, units, ranges
+                                 ├─ Forge KVS: analysis, decisions, tasks, readiness
+                                 └─ Confluence content property ─> byline badge (live re-check)
 ```
+
+- Every Atlassian call runs **as the user**, so nobody sees a page they couldn't already open. The validator reads only task statuses, as the app.
+- Logs are one line per action with counts and timings (`forge logs`).
+
+## Development
+
+```
+npm install
+npm test                 # 86 unit tests (vitest)
+forge lint
+forge deploy -e development
+forge install --upgrade  # after scope changes
+```
+
+Requires Node ≥ 22.23 and Forge CLI 16. Design notes and decisions: [docs/DESIGN.md](docs/DESIGN.md). Research: [docs/RESEARCH.md](docs/RESEARCH.md), [docs/MANUFACTURING.md](docs/MANUFACTURING.md).
+
+## Limitations
+
+- Reads Confluence page bodies only. PDF, Word and scanned attachments are not analysed.
+- The ECO needs a change table (Item | Parameter | From | To), or a summary like "FL-208 torque 12 → 14 Nm".
+- Analysis runs inside a 25–55 s request and checks up to 40 candidate pages. Background analysis and a tag index for large libraries are on the roadmap ([docs/DESIGN.md](docs/DESIGN.md) §9).

@@ -15,8 +15,9 @@ export class ApiError extends Error {
   }
 }
 
-async function call(product, method, path, body) {
-  const request = product === 'jira' ? api.asUser().requestJira : api.asUser().requestConfluence;
+async function call(product, method, path, body, as = 'user') {
+  const client = as === 'app' ? api.asApp() : api.asUser();
+  const request = product === 'jira' ? client.requestJira : client.requestConfluence;
   const response = await request(path, {
     method,
     headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -95,6 +96,23 @@ export const confluence = {
     });
   },
 
+  /** Content property on a page, or null. */
+  async getPageProperty(pageId, key) {
+    const result = await call('confluence', 'GET', route`/wiki/api/v2/pages/${pageId}/properties?key=${key}`);
+    return result?.results?.[0] ?? null;
+  },
+
+  /** Create or update a content property on a page. */
+  async setPageProperty(pageId, key, value) {
+    const existing = await this.getPageProperty(pageId, key);
+    if (!existing) return call('confluence', 'POST', route`/wiki/api/v2/pages/${pageId}/properties`, { key, value });
+    return call('confluence', 'PUT', route`/wiki/api/v2/pages/${pageId}/properties/${existing.id}`, {
+      key,
+      value,
+      version: { number: (existing.version?.number ?? 1) + 1 },
+    });
+  },
+
   /** CQL search returning page ids, e.g. text ~ "FL-208". */
   async searchPageIds(cql, limit = 25) {
     const result = await call('confluence', 'GET', route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
@@ -164,5 +182,20 @@ export const jira = {
 
   getIssue(key) {
     return call('jira', 'GET', route`/rest/api/3/issue/${key}?fields=summary,description,status,labels`);
+  },
+};
+
+// ------------------------------------------------- Jira as the app (no user)
+
+/** For the workflow validator, which runs without a user session. */
+export const jiraAsApp = {
+  async statusCategories(keys) {
+    if (!keys.length) return {};
+    const result = await call('jira', 'POST', route`/rest/api/3/search/jql`, {
+      jql: `key in (${keys.join(',')})`,
+      fields: ['status'],
+      maxResults: 100,
+    }, 'app');
+    return Object.fromEntries((result?.issues ?? []).map((i) => [i.key, i.fields.status?.statusCategory?.key]));
   },
 };
