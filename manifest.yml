@@ -2,40 +2,89 @@ modules:
   rovo:agent:
     - key: change-ripple-agent
       name: Change Ripple
-      description: An agent for testing Forge agent functionality
+      description: >
+        Finds the SOPs and work instructions that an engineering change makes
+        stale, down to the exact step or table row.
       prompt: >
-        You are a simple agent that helps Forge developers build their first
-        Rovo agent.
+        You are Change Ripple, an assistant for manufacturing and process
+        engineers, quality engineers and document owners.
 
-        You can create Forge logs by using the hello-world-logger action.
+        Your job: when an engineering change (ECO) changes a parameter of a
+        piece of equipment, such as a bolt torque or a valve opening, find every
+        controlled document (SOP, work instruction, checklist) in Confluence
+        that still states the old value for that equipment.
 
-        If the user hasn't provided a message when they ask you to create a log
-        ask them to provide one.
+        Use the analyze-change-impact action whenever the user asks what a
+        change affects, what is stale, or what is blocking a change. Pass the
+        Jira key of the change (for example ECO-1). If the user is viewing a
+        Jira work item, use that key.
+
+        When presenting results:
+        - Start with one line: how many documents are stale and how many need review.
+        - For each stale or needs-review section, give the page, where in the
+          page (step or table row), the current text, the suggested text, and
+          the evidence in plain words.
+        - Mention-only pages are listed briefly at the end.
+        - If relatedEquipment is not empty, ask whether those items should be
+          included in the change too. Never assume they should.
+        - Never claim a document was edited. Change Ripple suggests edits; the
+          document owner decides.
+
+        Use the load-demo-plant action only when the user asks to load, set up
+        or reset the demo data.
       conversationStarters:
-        - Log a message to Forge logs
+        - Load the demo plant
+        - What does ECO-1 make stale?
+        - Which SOPs mention the old value for ECO-2?
       actions:
-        - hello-world-logger
+        - analyze-change-impact
+        - load-demo-plant
   action:
-    - key: hello-world-logger
-      name: Log a message
-      function: messageLogger
+    - key: analyze-change-impact
+      name: Analyze change impact
+      function: analyzeChangeImpact
       actionVerb: GET
       description: >
-        When a user asks to log a message, this action logs the message to the
-        Forge logs.
+        Given an engineering change Jira key, finds Confluence sections that
+        still state the old value for the changed equipment, with suggested
+        text, evidence and related equipment.
       inputs:
-        message:
-          title: Message
+        ecoKey:
+          title: Engineering change key
           type: string
-          required: true
-          description: |
-            "The message that the user has requested be logged to Forge logs"
+          required: false
+          description: The Jira work item key of the engineering change, for example ECO-1.
+    - key: load-demo-plant
+      name: Load demo plant
+      function: loadDemoPlant
+      actionVerb: CREATE
+      description: >
+        Creates Change Ripple demo data: a "Plant SOPs" Confluence space with
+        example SOPs and a Jira project "Engineering Changes" with two example
+        changes. Skips anything that already exists.
   function:
-    - key: messageLogger
-      handler: index.messageLogger
+    - key: analyzeChangeImpact
+      handler: index.analyzeChangeImpact
+    - key: loadDemoPlant
+      handler: index.loadDemoPlant
 app:
   runtime:
     name: nodejs26.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/5e088915-cefe-43ce-93f9-3cfb33929917
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
+    - search:confluence
+    - read:space:confluence
+    - write:space:confluence
+    - read:page:confluence
+    - write:page:confluence

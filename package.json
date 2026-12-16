@@ -12,5 +12,8 @@
   "scripts": {
     "test": "vitest run",
     "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1"
   }
 }

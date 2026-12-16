@@ -1,0 +1,131 @@
+/**
+ * "Analyze change impact" action.
+ *
+ * Given an ECO key, finds every Confluence page that states the changed
+ * value for the changed equipment and reports which sections are stale.
+ *
+ * Candidate pages come from two places, merged:
+ *   1. Confluence search for each changed tag (works across all spaces)
+ *   2. Every page in the plant SOP space (search indexing can lag a minute
+ *      behind newly created pages, and SOP spaces are small)
+ */
+import { confluence, jira } from '../atlassian/client.js';
+import { factsFromEco } from '../core/facts.js';
+import { analyzePage, pageStatus } from '../core/staleness.js';
+import { PLANT_SPACE } from '../seed/plant.js';
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
+const MAX_PAGES = 40;
+
+/** Pick the ECO key from the inputs, falling back to the issue being viewed. */
+export function resolveIssueKey(payload) {
+  const fromInput = String(payload?.ecoKey || '').trim().toUpperCase();
+  if (ISSUE_KEY.test(fromInput)) return fromInput;
+  const fromContext = payload?.context?.jira?.issueKey;
+  return typeof fromContext === 'string' && ISSUE_KEY.test(fromContext) ? fromContext : null;
+}
+
+export async function analyzeChange(ecoKey) {
+  const issue = await jira.getIssue(ecoKey);
+  if (!issue) return { status: 'not-found', message: `No Jira work item ${ecoKey} is visible to you.` };
+
+  const facts = factsFromEco({
+    summary: issue.fields.summary,
+    descriptionAdf: issue.fields.description,
+  });
+  if (facts.length === 0) {
+    return {
+      status: 'no-change-table',
+      message:
+        `${ecoKey} has no change table. Add a table to the description with columns ` +
+        'Item | Parameter | From | To (and optionally Line).',
+    };
+  }
+
+  // Candidate pages: search by every changed tag, plus the SOP space.
+  const ids = new Set();
+  for (const fact of facts) {
+    for (const id of await confluence.searchPageIds(`type = page AND text ~ "\\"${fact.entity}\\""`)) ids.add(id);
+  }
+  const sopSpace = await confluence.getSpace(PLANT_SPACE.key);
+  if (sopSpace) for (const page of await confluence.listPages(sopSpace.id)) ids.add(page.id);
+
+  const pages = [];
+  for (const id of [...ids].slice(0, MAX_PAGES)) {
+    const page = await confluence.getPage(id);
+    if (!page) continue;
+    const result = analyzePage(page, facts);
+    if (result.findings.length === 0 && result.siblings.length === 0) continue;
+    pages.push({ ...result, webui: page.webui, ownerId: page.ownerId });
+  }
+
+  const order = { stale: 0, review: 1, 'up-to-date': 2, mention: 3 };
+  pages.sort((a, b) => order[pageStatus(a.findings)] - order[pageStatus(b.findings)]);
+
+  return { ecoKey, summary: issue.fields.summary, facts, pagesScanned: ids.size, pages };
+}
+
+/** Rovo action handler: compact, readable result for the agent. */
+export async function analyzeChangeImpact(payload) {
+  const ecoKey = resolveIssueKey(payload);
+  if (!ecoKey) {
+    return { status: 'need-input', message: 'Which engineering change? Give a Jira key such as ECO-1.' };
+  }
+  const result = await analyzeChange(ecoKey);
+  if (!result.pages) return result;
+
+  const withFindings = result.pages.filter((p) => p.findings.length);
+  const stale = withFindings.filter((p) => pageStatus(p.findings) === 'stale');
+  const review = withFindings.filter((p) => pageStatus(p.findings) === 'review');
+
+  return {
+    ecoKey: result.ecoKey,
+    change: result.facts.map((f) => `${f.entity} ${f.parameter}: ${f.from.raw} → ${f.to.raw}`),
+    pagesScanned: result.pagesScanned,
+    summary: `${stale.length} stale, ${review.length} need review, ${withFindings.length - stale.length - review.length} mention only or up to date`,
+    documents: withFindings.map((p) => ({
+      page: p.title,
+      status: pageStatus(p.findings),
+      link: p.webui,
+      sections: p.findings
+        .filter((f) => f.bucket !== 'mention')
+        .map((f) => ({
+          where: f.label,
+          status: f.bucket,
+          currentText: f.text,
+          suggestedText: f.suggestion,
+          evidence: evidenceChips(f),
+        })),
+    })),
+    relatedEquipment: dedupeSiblings(result.pages.flatMap((p) => p.siblings.map((s) => ({ ...s, page: p.title })))),
+  };
+}
+
+/** Human-readable evidence, e.g. ["FL-208 named", "torque", "12 Nm"]. */
+export function evidenceChips(finding) {
+  const chips = [];
+  if (finding.evidence.entity === 'exact') chips.push(`${finding.entity} named`);
+  if (finding.evidence.entity === 'heading') chips.push(`${finding.entity} in heading`);
+  if (finding.evidence.entity === 'group') chips.push('group mention (e.g. "all Line 2")');
+  if (finding.evidence.parameter) chips.push(finding.parameter);
+  if (finding.evidence.oldValue) chips.push(`old value ${finding.from}`);
+  if (finding.evidence.newValue) chips.push(`new value ${finding.to}`);
+  return chips;
+}
+
+function dedupeSiblings(siblings) {
+  const seen = new Map();
+  for (const s of siblings) {
+    const key = `${s.tag}|${s.entity}`;
+    if (!seen.has(key)) {
+      seen.set(key, {
+        tag: s.tag,
+        sharesOldValueWith: s.entity,
+        parameter: s.parameter,
+        seenIn: s.page,
+        text: s.text,
+      });
+    }
+  }
+  return [...seen.values()];
+}
