@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 // The actions import @forge/api, which only works inside Forge; stub it.
 vi.mock('@forge/api', () => ({ default: {}, route: () => '' }));
+vi.mock('@forge/llm', () => ({ chat: () => { throw new Error('not in tests'); } }));
 
 const { resolveIssueKey, evidenceChips } = await import('../src/actions/analyze.js');
 

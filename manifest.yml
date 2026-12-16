@@ -79,6 +79,10 @@ modules:
       render: native
       title: Change Ripple
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  llm:
+    - key: review-check-llm
+      model:
+        - claude
   function:
     - key: panel-resolver
       handler: index.panelHandler

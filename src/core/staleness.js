@@ -15,6 +15,7 @@
  */
 import { TAG_PATTERN, parameterTerms } from './facts.js';
 import { splitUnits } from './sections.js';
+import { UNIT_SPELLINGS, findConverted, convertLike } from './units.js';
 
 export const WEIGHTS = {
   entityExact: 0.4,
@@ -26,19 +27,6 @@ export const WEIGHTS = {
 };
 
 export const THRESHOLDS = { stale: 0.8, review: 0.5 };
-
-/** Unit spellings to look for after a number, per canonical unit. */
-const UNIT_SPELLINGS = {
-  nm: ['nm', 'n·m', 'n-m', 'newton metres', 'newton meters'],
-  '%': ['%', 'percent', 'pct'],
-  bar: ['bar'],
-  psi: ['psi'],
-  c: ['°c', '° c', 'degc', 'c'],
-  rpm: ['rpm'],
-  'l/min': ['l/min', 'lpm'],
-  h: ['h', 'hr', 'hrs', 'hours'],
-  d: ['d', 'days'],
-};
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -65,13 +53,44 @@ function inRange(text, value) {
 }
 
 /**
+ * A range that strictly contains the value: "10–14 Nm" contains 12 Nm.
+ * The unit must follow the range or appear in the table header.
+ */
+function rangeContains(text, value, context = '') {
+  if (!value || value.number == null) return false;
+  const spellings = UNIT_SPELLINGS[value.unit] ?? (value.unit ? [value.unit] : []);
+  const re = /(?<![\w.,\-])(\d+(?:[.,]\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:[.,]\d+)?)\s*([^\s\d.,;)]*)/gi;
+  for (const m of String(text).matchAll(re)) {
+    const lo = Number(m[1].replace(',', '.'));
+    const hi = Number(m[2].replace(',', '.'));
+    if (!(lo < value.number && value.number < hi)) continue;
+    const after = m[3].toLowerCase();
+    const unitOk =
+      spellings.length === 0 ||
+      spellings.some((sp) => after.startsWith(sp)) ||
+      spellings.some((sp) => new RegExp(`(?<![a-z])${escapeRegex(sp)}(?![a-z])`).test(context.toLowerCase()));
+    if (unitOk) return true;
+  }
+  return false;
+}
+
+/**
  * Regex for the changed entity that tolerates case and spacing:
  * FL-208, fl-208, FL 208 and FL208 all match; FL-2080 and FL-208A don't.
  */
-function entityPattern(entity) {
+function entityPattern(entity, aliases = []) {
   const match = String(entity).match(/^([A-Za-z]+)[-\s]?(\d+[A-Za-z]?)$/);
   const body = match ? `${escapeRegex(match[1])}[-\\s]?${escapeRegex(match[2])}` : escapeRegex(entity);
-  return new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'i');
+  // Register aliases ("Flange 208"): any run of spaces or dashes between words.
+  const alternates = aliases
+    .filter(Boolean)
+    .map((alias) => alias.trim().split(/[\s\-]+/).map(escapeRegex).join('[-\\s]+'));
+  return new RegExp(`(?<![A-Za-z0-9])(?:${[body, ...alternates].join('|')})(?![A-Za-z0-9])`, 'i');
+}
+
+function convertedLabel(text, value) {
+  const found = findConverted(text, value);
+  return found ? `${found.raw} ${UNIT_SPELLINGS[found.unit][0]}` : null;
 }
 
 const sameTag = (a, b) => squashTag(a) === squashTag(b);
@@ -93,9 +112,10 @@ export function mentionsValue(text, value, context = '') {
     `${num}\\s*(?:${spellings.map(escapeRegex).join('|')})(?![a-z])`,
   );
   if (withUnit.test(lower)) return true;
+  if (findConverted(text, value)) return true;
 
   const bare = new RegExp(num).test(lower);
-  if (!bare) return false;
+  if (!bare) return Boolean(findConverted(text, value));
   const haystack = `${lower} ${context.toLowerCase()}`;
   return spellings.some((s) => new RegExp(`(?<![a-z])${escapeRegex(s)}(?![a-z])`).test(haystack));
 }
@@ -123,7 +143,7 @@ function mentionsGroup(text, groups) {
  */
 export function scoreUnit(unit, fact, page = {}) {
   const headerText = (unit.headerCells || []).join(' ');
-  const entityRe = entityPattern(fact.entity);
+  const entityRe = entityPattern(fact.entity, fact.aliases);
   const exact = entityRe.test(unit.text);
   const others = (unit.text.match(TAG_PATTERN) || []).filter(
     (tag) => !sameTag(tag, fact.entity) && !isDocumentId(tag),
@@ -135,13 +155,18 @@ export function scoreUnit(unit, fact, page = {}) {
     !exact && !inHeading && !otherEquipment &&
     (mentionsGroup(unit.text, fact.groups) || mentionsGroup(headingContext, fact.groups));
 
-  const oldValue = mentionsValue(unit.text, fact.from, headerText);
+  const within = rangeContains(unit.text, fact.from, headerText);
+  const oldValue = mentionsValue(unit.text, fact.from, headerText) || within;
   const evidence = {
     entity: exact ? 'exact' : inHeading ? 'heading' : inGroup ? 'group' : null,
     parameter: mentionsParameter(`${unit.text} ${headerText}`, fact.parameter),
     oldValue,
     newValue: mentionsValue(unit.text, fact.to, headerText),
-    range: oldValue && inRange(unit.text, fact.from),
+    range: within || (oldValue && inRange(unit.text, fact.from)),
+    viaAlias: exact && !entityPattern(fact.entity).test(unit.text),
+    converted: oldValue && !new RegExp(numberPattern(fact.from.number)).test(unit.text.toLowerCase())
+      ? convertedLabel(unit.text, fact.from)
+      : null,
     otherEquipment: otherEquipment ? others : [],
   };
 
@@ -186,8 +211,12 @@ function bucketFor(score, evidence) {
  */
 export function suggestRewrite(text, fact) {
   const pattern = new RegExp(numberPattern(fact.from.number));
-  if (!pattern.test(text)) return null;
-  return text.replace(pattern, String(fact.to.number));
+  if (pattern.test(text)) return text.replace(pattern, String(fact.to.number));
+  // Old value written in another unit: rewrite it in that unit.
+  const found = findConverted(text, fact.from);
+  const replacement = found && convertLike(fact.to, found);
+  if (!replacement) return null;
+  return text.replace(new RegExp(`(?<![\\w.,\\-])${escapeRegex(found.raw)}(?![\\d]|[.,]\\d)`), replacement);
 }
 
 /**

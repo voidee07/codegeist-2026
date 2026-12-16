@@ -100,14 +100,36 @@ export const PAGES = [
     expect: 'mention',
     adf: doc(
       table(
-        ['Tag', 'Type', 'System'],
-        ['FL-208', 'Flange DN50', 'Cooling header'],
-        ['FL-305', 'Flange DN50', 'Cooling header'],
-        ['V-201', 'Control valve', 'Cooling loop'],
-        ['V-203', 'Control valve', 'Cooling loop'],
-        ['V-204', 'Control valve', 'Cooling loop'],
-        ['P-101', 'Centrifugal pump', 'Feed'],
+        ['Tag', 'Also known as', 'Type', 'System'],
+        ['FL-208', 'Flange 208', 'Flange DN50', 'Cooling header'],
+        ['FL-305', 'Flange 305', 'Flange DN50', 'Cooling header'],
+        ['V-201', 'Cooling supply valve', 'Control valve', 'Cooling loop'],
+        ['V-203', '-', 'Control valve', 'Cooling loop'],
+        ['V-204', '-', 'Control valve', 'Cooling loop'],
+        ['P-101', 'Feed pump', 'Centrifugal pump', 'Feed'],
       ),
+    ),
+  },
+  {
+    // Floor name instead of the tag: found through the register alias.
+    slug: 'handover-line2',
+    title: 'Shift handover notes Line 2',
+    expect: 'stale',
+    adf: doc(
+      bulletList(
+        'Flange 208 bolts: torque to 12 Nm, star pattern, then re-check after 10 minutes.',
+        'Feed pump running normally.',
+      ),
+    ),
+  },
+  {
+    // US tooling card: the old value in ft·lb (12 Nm ≈ 8.85 ft·lb).
+    slug: 'tool-card-fl208',
+    title: 'Torque wrench card FL-208 (US tooling)',
+    expect: 'stale',
+    adf: doc(
+      paragraph('Torque wrench TW-9 is calibrated in ft-lb.'),
+      orderedList('Set TW-9 to 8.85 ft-lb.', 'Torque FL-208 bolts to 8.85 ft-lb in a star pattern.'),
     ),
   },
   {

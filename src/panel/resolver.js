@@ -87,6 +87,7 @@ async function buildView(issueKey, { refresh = false } = {}) {
           actionable: f.actionable,
           decision: f.decision,
           reason: f.reason,
+          aiCheck: f.aiCheck ?? null,
         })),
       })),
     relatedEquipment: dedupeSiblings(analysis.pages.flatMap((p) => p.siblings.map((s) => ({ ...s, page: p.title })))),

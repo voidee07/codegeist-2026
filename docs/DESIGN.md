@@ -77,6 +77,22 @@ Jira: ECO moved to "Approved"  ──trigger──▶ enqueue analysis (async qu
 | D17 | Scope expansion | The ECO defines scope; the app never widens it on its own. It **suggests related equipment**: siblings that share the old value in the same table, line or system (e.g. V-203 and V-204 also at 40%). The engineer can tick them, which adds them to the ECO's change table and re-runs the analysis. |
 | D18 | Score | An explainable **evidence score** from fixed weights, not a probability. Entity in the same unit +0.40 (title/heading only +0.20, alias or group +0.15) · parameter name or synonym +0.25 · old value with unit +0.30 · same sentence/row bonus +0.05. Buckets: Stale ≥ 0.80, Needs review 0.50–0.79, otherwise Mention only. The UI shows the bucket plus **evidence chips** ("FL-208 ✓", "torque ✓", "12 Nm ✓"), not a raw percentage. |
 
+### Matching layers (added Dec 16)
+| # | Decision | Choice |
+|---|---|---|
+| D19 | Tag forms | Case, spacing and dashes are normalised (FL-208 = fl-208 = FL 208 = FL208). Look-alike tags (FL-208A, FL-2080) never match. |
+| D20 | Tag aliases | Read from any **equipment register** table with a Tag column and an "Also known as / Alias" column ("Flange 208" for FL-208). An alias counts as the exact tag (+0.40) and its evidence chip says "by register alias". Pages that only use the alias are found by one extra search per alias. No register, no aliases: nothing is guessed. |
+| D21 | Units | Old and new values match across **N·m ↔ ft·lb, bar ↔ psi, °C ↔ °F** within 2 %, so "8.85 ft-lb" matches 12 Nm. The suggested rewrite stays in the document's unit (8.85 ft-lb → 10.33 ft-lb). |
+| D22 | Ranges and history | A range containing or bounded by the old value ("10–14 Nm", "55–60 °C"), or a line stating both old and new values ("raised from 55 to 60 °C"), goes to **Needs review**, never Stale. |
+| D23 | Optional AI check | Forge LLM (`claude-haiku-5-5`) gives a second opinion on **Needs review findings only**: "does this section state <entity> <parameter>, and is it the old value?", returning yes/no, a reason and a suggested rewrite. **Off by default** (`CHANGE_RIPPLE_LLM=on` to enable). At most 10 findings per analysis, 600 characters per section and 200 output tokens per answer. It is shown as advice and **never changes a bucket**; Stale, Mention and Up-to-date are never sent. If it fails, the rules result stands. Rules-only remains the default and the demo path. |
+
+### Roadmap only (decided Dec 16: not built for the hackathon)
+- **Teamwork Graph**: linking ECOs, documents and equipment as graph objects.
+- **Semantic / embedding search** for documents that describe a setting without the tag or the number.
+- **Learning from skips**: using past Skip reasons to pre-sort new findings.
+- **Single source of truth for values**: storing setpoints once and rendering them into SOPs, so documents cannot drift.
+- **Attachments and OCR** (PDF, Word, scanned SOPs): a separate documented limitation, see §9.
+
 ## 5. Tech stack
 - **Platform:** Atlassian Forge, runtime `nodejs22.x`
 - **Language:** TypeScript

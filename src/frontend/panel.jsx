@@ -71,6 +71,11 @@ function Finding({ finding, reasons, busy, onDecide }) {
           <Em>Suggested:</Em> {finding.suggestedText}
         </Text>
       )}
+      {finding.aiCheck && (
+        <Text size="small">
+          <Em>{`AI check (advice only): ${finding.aiCheck.verdict === 'likely-stale' ? 'likely states the old value' : 'likely fine'}. ${finding.aiCheck.reason}`}</Em>
+        </Text>
+      )}
       <TagGroup>
         {(finding.chips || []).map((chip) => (
           <Tag key={chip} text={chip} />

@@ -40,6 +40,15 @@ const UNIT_ALIASES = {
   nm: 'nm',
   'n·m': 'nm',
   'n-m': 'nm',
+  'ft·lb': 'ftlb',
+  'ft-lb': 'ftlb',
+  'ft-lbs': 'ftlb',
+  ftlb: 'ftlb',
+  'lb-ft': 'ftlb',
+  kn: 'kn',
+  '°f': 'f',
+  f: 'f',
+  degf: 'f',
   '%': '%',
   percent: '%',
   pct: '%',
@@ -135,7 +144,7 @@ export function factsFromText(summary) {
   const text = String(summary || '');
   const tag = text.match(TAG_PATTERN)?.[0];
   const pair = text.match(
-    /(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+)?\s*(?:→|->|to)\s*(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+)?/i,
+    /(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+(?:-[a-z]+)?)?\s*(?:→|->|to)\s*(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+(?:-[a-z]+)?)?/i,
   );
   if (!tag || !pair) return [];
 

@@ -61,6 +61,14 @@ export const PHARMA_PAGES = [
     ),
   },
   {
+    // Operator card from the US sister site: the old value in °F (60 °C = 140 °F).
+    slug: 'card-fbd-01-us',
+    title: 'Operator card FBD-01 (US site)',
+    adf: doc(
+      bulletList('FBD-01 inlet air temperature: 140 °F.', 'Exhaust filter shake every 15 minutes.'),
+    ),
+  },
+  {
     slug: 'sop-ph-210',
     title: 'SOP-PH-210 Tablet compression on TP-01',
     adf: doc(

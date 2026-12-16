@@ -37,3 +37,13 @@ export function candidateQueries(facts, { spaceKeys = [] } = {}) {
   }
   return [...queries];
 }
+
+/** One query per register alias ("Flange 208"); site-wide unless spaceKeys are given. */
+export function aliasQueries(facts, { spaceKeys = [] } = {}) {
+  const inSpaces = spaceKeys.length ? ` AND space in (${spaceKeys.map((k) => `"${cqlText(k)}"`).join(',')})` : '';
+  const queries = new Set();
+  for (const fact of facts) {
+    for (const alias of fact.aliases || []) queries.add(`type = page AND text ~ "\\"${cqlText(alias)}\\""${inSpaces}`);
+  }
+  return [...queries];
+}
