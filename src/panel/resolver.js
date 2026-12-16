@@ -37,7 +37,9 @@ async function loadAnalysis(issueKey, refresh) {
   logLine('panel-analyze', {
     eco: issueKey,
     status: result.status ?? 'ok',
+    candidates: result.candidates?.total,
     scanned: result.pagesScanned,
+    truncated: result.candidates?.truncated || undefined,
     pages: result.pages?.length,
     ms: since(start),
   });

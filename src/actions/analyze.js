@@ -4,19 +4,21 @@
  * Given an ECO key, finds every Confluence page that states the changed
  * value for the changed equipment and reports which sections are stale.
  *
- * Candidate pages come from two places, merged:
- *   1. Confluence search for each changed tag (works across all spaces)
- *   2. Every page in the plant SOP space (search indexing can lag a minute
- *      behind newly created pages, and SOP spaces are small)
+ * Candidate pages come from targeted Confluence searches (see
+ * core/candidates.js): one per changed tag, one per "Line 2"-style group.
+ * Small plant spaces (≤ SMALL_SPACE pages) are also listed in full, because
+ * the search index lags a minute or so behind freshly created pages.
  */
 import { confluence, jira } from '../atlassian/client.js';
 import { factsFromEco } from '../core/facts.js';
+import { candidateQueries } from '../core/candidates.js';
 import { analyzePage, pageStatus } from '../core/staleness.js';
 import { DEMO_SPACE_KEYS } from '../seed/profiles.js';
 import { logLine, logError, since } from '../core/log.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
 const MAX_PAGES = 40;
+const SMALL_SPACE = 50;
 
 /** Pick the ECO key from the inputs, falling back to the issue being viewed. */
 export function resolveIssueKey(payload) {
@@ -43,14 +45,17 @@ export async function analyzeChange(ecoKey) {
     };
   }
 
-  // Candidate pages: search by every changed tag, plus the SOP space.
+  // Candidate pages: targeted searches, plus small plant spaces in full.
   const ids = new Set();
-  for (const fact of facts) {
-    for (const id of await confluence.searchPageIds(`type = page AND text ~ "\\"${fact.entity}\\""`)) ids.add(id);
-  }
+  const queries = candidateQueries(facts, { spaceKeys: DEMO_SPACE_KEYS });
+  const found = await Promise.all(queries.map((cql) => confluence.searchPageIds(cql).catch(() => [])));
+  for (const list of found) for (const id of list) ids.add(id);
+  const searched = ids.size;
   for (const spaceKey of DEMO_SPACE_KEYS) {
     const space = await confluence.getSpace(spaceKey);
-    if (space) for (const page of await confluence.listPages(space.id)) ids.add(page.id);
+    if (!space) continue;
+    const pages = await confluence.listPages(space.id);
+    if (pages.length <= SMALL_SPACE) for (const page of pages) ids.add(page.id);
   }
 
   // Fetch pages in small parallel batches: the panel resolver has a 25 s limit.
@@ -69,7 +74,14 @@ export async function analyzeChange(ecoKey) {
   const order = { stale: 0, review: 1, 'up-to-date': 2, mention: 3 };
   pages.sort((a, b) => order[pageStatus(a.findings)] - order[pageStatus(b.findings)]);
 
-  return { ecoKey, summary: issue.fields.summary, facts, pagesScanned: ids.size, pages };
+  return {
+    ecoKey,
+    summary: issue.fields.summary,
+    facts,
+    pagesScanned: Math.min(ids.size, MAX_PAGES),
+    candidates: { queries: queries.length, fromSearch: searched, total: ids.size, truncated: ids.size > MAX_PAGES },
+    pages,
+  };
 }
 
 /** Rovo action handler: compact, readable result for the agent. */
@@ -99,7 +111,11 @@ export async function analyzeChangeImpact(payload) {
   logLine('analyze', {
     eco: ecoKey,
     facts: result.facts.length,
+    queries: result.candidates.queries,
+    searched: result.candidates.fromSearch,
+    candidates: result.candidates.total,
     scanned: result.pagesScanned,
+    truncated: result.candidates.truncated || undefined,
     stale: stale.length,
     review: review.length,
     other: withFindings.length - stale.length - review.length,
@@ -111,6 +127,9 @@ export async function analyzeChangeImpact(payload) {
     ecoKey: result.ecoKey,
     change: result.facts.map((f) => `${f.entity} ${f.parameter}: ${f.from.raw} → ${f.to.raw}`),
     pagesScanned: result.pagesScanned,
+    ...(result.candidates.truncated
+      ? { warning: `Only the first ${result.pagesScanned} of ${result.candidates.total} candidate pages were checked.` }
+      : {}),
     summary: `${stale.length} stale, ${review.length} need review, ${withFindings.length - stale.length - review.length} mention only or up to date`,
     documents: withFindings.map((p) => ({
       page: p.title,

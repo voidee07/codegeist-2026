@@ -145,3 +145,19 @@ docs/
 | The workflow validator needs manual setup by the judge | Document it in the README and video; the panel's readiness check still works without it |
 | Section matching is too noisy | Scope searches to the SOP space, match identifier and old value close together, show confidence |
 | The install link breaks | Deploy to production, test on a second clean site on Dec 21, and don't regenerate the link after submitting |
+
+## 9. Scaling plan (added Dec 16)
+
+Problem: the first version listed every page in the SOP space and fetched them one by one, capped at 40. On a real SOP library it either runs past the 55 s action limit or quietly misses pages.
+
+| Step | What | Status |
+|---|---|---|
+| 1 | **Targeted candidate search** (`src/core/candidates.js`): one CQL query per changed tag (`"FL-208"` OR `FL208`), plus one per group ("Line 2" + old number + parameter synonym, limited to plant spaces). Full space listing is kept only for small spaces (≤ 50 pages) to cover search-index lag right after seeding. | Done |
+| 2 | **Parallel fetch**: pages fetched 8 at a time, well under the egress rate limits. | Done |
+| 3 | **Async analysis**: a Jira trigger on ECO update/approval pushes `{ecoKey}` to a `@forge/events` queue. The consumer (timeout up to 900 s) analyses the change in batches of about 50 pages and stores `analysis:<KEY>` with status and progress. The Rovo action and the panel read the stored result; if it's missing or stale they return "in progress" and enqueue a job. | Next |
+| 4 | **Tag index**: a Confluence page created/updated trigger splits the page and stores tag → `[{pageId, version, unitId}]` in custom entities. A one-time backfill job walks existing spaces in batches. At change time, lookup is one index query plus re-fetching only those pages. Parsed units are cached by pageId + version. | Planned |
+| 5 | **Measured latency**: the `[analyze]` log line records `queries`, `searched`, `candidates`, `scanned`, `truncated` and `ms`, so the write-up can quote real numbers. When the cap is hit, the action output carries a warning instead of silently dropping pages. | Done |
+
+### Known limitation: attachments and scanned documents
+
+Only Confluence page bodies are read. PDF and Word attachments, and scanned or OCR-only SOPs, are not analysed. This is a roadmap item, not part of the hackathon build. A possible small step: when a candidate page has attachments whose name or extracted text matches the tag, report "attachment may mention FL-208, review manually".
