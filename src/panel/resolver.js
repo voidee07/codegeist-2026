@@ -18,7 +18,7 @@ import { evidenceChips, dedupeSiblings } from '../actions/analyze.js';
 import { pageStatus } from '../core/staleness.js';
 import { withDecisions, readiness, SKIP_REASONS } from '../core/review.js';
 import { logLine, logError } from '../core/log.js';
-import { loadAnalysis, createRevisionTasks, saveReadiness } from '../review/service.js';
+import { loadAnalysis, createRevisionTasks, saveReadiness, reconcilePages } from '../review/service.js';
 
 const handlers = {};
 
@@ -33,6 +33,8 @@ async function buildView(issueKey, { refresh = false } = {}) {
   const analysis = await loadAnalysis(issueKey, refresh);
   if (!analysis.pages) return { issueKey, status: analysis.status, message: analysis.message };
 
+  // Pick up "not needed" from page owners in Confluence, sync badges.
+  await reconcilePages(issueKey).catch((e) => logError('reconcile', e, { eco: issueKey }));
   const decisions = (await kvs.get(`decisions:${issueKey}`)) || {};
   const tasks = (await kvs.get(`tasks:${issueKey}`)) || {};
   const taskKeys = Object.values(tasks).map((t) => t.key);
@@ -71,6 +73,7 @@ async function buildView(issueKey, { refresh = false } = {}) {
           actionable: f.actionable,
           decision: f.decision,
           reason: f.reason,
+          skippedBy: f.decision === 'skip' ? f.source || 'engineer' : null,
           aiCheck: f.aiCheck ?? null,
         })),
       })),
@@ -111,6 +114,10 @@ handlers.setDecision = async ({ payload, context }) => {
   }
   await kvs.set(key, decisions);
   await saveReadiness(issueKey);
+  // Clear or restore the Confluence badge for that page.
+  await reconcilePages(issueKey, { pageIds: [findingId.split(':')[0]] }).catch((e) =>
+    logError('reconcile', e, { eco: issueKey }),
+  );
   logLine('panel-decision', { eco: issueKey, decision: decision ?? 'reset', reason });
   return buildView(issueKey);
 };

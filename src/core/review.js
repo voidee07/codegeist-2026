@@ -29,7 +29,16 @@ export function withDecisions(analysis, decisions = {}) {
       const id = findingId(page.pageId, f);
       const stored = decisions[id];
       const decision = stored?.decision ?? (f.bucket === 'stale' ? 'include' : null);
-      return { ...f, id, actionable: ACTIONABLE.has(f.bucket), decision, reason: stored?.reason ?? null };
+      return {
+        ...f,
+        id,
+        actionable: ACTIONABLE.has(f.bucket),
+        decision,
+        reason: stored?.reason ?? null,
+        source: stored?.source ?? null,
+        by: stored?.by ?? null,
+        decidedAt: stored?.at ?? null,
+      };
     }),
   }));
 }
@@ -52,6 +61,9 @@ export function readiness(pages, tasks = {}, doneKeys = new Set()) {
   const done = withTask.filter((id) => doneKeys.has(tasks[id].key));
   const ready = pending === 0 && includedPages.length === done.length;
   return {
+    // Only tasks of pages that still need updating count; a page whose
+    // findings were all skipped later no longer holds the release.
+    taskKeys: withTask.map((id) => tasks[id].key),
     pending,
     pagesToUpdate: includedPages.length,
     tasksCreated: withTask.length,
@@ -90,4 +102,46 @@ export function revisionTaskDescription({ ecoKey, facts, page, pageUrl }) {
 function linkParagraph(textValue, href) {
   if (!href) return paragraph(textValue);
   return { type: 'paragraph', content: [{ type: 'text', text: textValue, marks: [{ type: 'link', attrs: { href } }] }] };
+}
+
+/**
+ * Skip state of one page: skipped when it has actionable findings and every
+ * one of them is skipped. Returns { skipped, reason, source, by, at } or null.
+ */
+export function pageSkipState(page) {
+  const actionable = (page?.findings || []).filter((f) => f.actionable);
+  if (!actionable.length || !actionable.every((f) => f.decision === 'skip')) return null;
+  // An engineer's skip and an owner's skip look the same on the badge.
+  const latest = [...actionable].sort((a, b) => String(b.decidedAt || '').localeCompare(String(a.decidedAt || '')))[0];
+  return { skipped: true, reason: latest.reason, source: latest.source || 'engineer', by: latest.by || null, at: latest.decidedAt || null };
+}
+
+/**
+ * Apply a page owner's dismissal (made from Confluence) to the findings of
+ * that page, unless an engineer decided on them later. Returns the updated
+ * decisions and whether anything changed.
+ */
+export function applyOwnerSkip(page, decisions, ownerSkip) {
+  if (!ownerSkip?.at) return { decisions, changed: false };
+  const out = { ...decisions };
+  let changed = false;
+  if (ownerSkip.undone) {
+    // Owner took back "not needed": drop the skips that came from them.
+    for (const f of page.findings.filter((x) => x.actionable)) {
+      const current = out[f.id];
+      if (current?.source === 'page-owner' && String(current.at || '') < ownerSkip.at) {
+        delete out[f.id];
+        changed = true;
+      }
+    }
+    return { decisions: out, changed };
+  }
+  for (const f of page.findings.filter((x) => x.actionable)) {
+    const current = out[f.id];
+    if (current && String(current.at || '') >= ownerSkip.at) continue;
+    if (current?.decision === 'skip' && current.source === 'page-owner') continue;
+    out[f.id] = { decision: 'skip', reason: ownerSkip.reason, by: ownerSkip.by, at: ownerSkip.at, source: 'page-owner' };
+    changed = true;
+  }
+  return { decisions: out, changed };
 }

@@ -9,3 +9,4 @@ export { createRevisionTasksAction } from './actions/tasks.js';
 export { validateRelease } from './gate/validator.js';
 export { onIssueUpdated } from './triggers/ecoUpdated.js';
 export { bylineProperties, bylineHandler } from './byline/resolver.js';
+export { homeHandler } from './home/resolver.js';

@@ -229,6 +229,8 @@ export function analyzePage(page, facts) {
   const units = splitUnits(page.adf);
   const findings = [];
   const siblings = [];
+  // Equipment already in the change is never "related equipment".
+  const inChange = new Set(facts.map((f) => squashTag(f.entity)));
 
   for (const fact of facts) {
     for (const unit of units) {
@@ -240,7 +242,7 @@ export function analyzePage(page, facts) {
       // step's first tag); tools and gauges named later in the line are not.
       if (result.evidence.otherEquipment.length && result.evidence.parameter && result.evidence.oldValue) {
         const subject = result.evidence.otherEquipment[0];
-        if (!siblings.some((s) => s.tag === subject && s.entity === fact.entity && s.parameter === fact.parameter)) {
+        if (!inChange.has(squashTag(subject)) && !siblings.some((s) => s.tag === subject && s.entity === fact.entity && s.parameter === fact.parameter)) {
           siblings.push({ tag: subject, entity: fact.entity, parameter: fact.parameter, unitLabel: unit.label, text: unit.text });
         }
       }

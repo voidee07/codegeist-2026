@@ -149,6 +149,13 @@ modules:
       render: native
       title: Change Ripple
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:globalPage:
+    - key: change-ripple-home
+      resource: home
+      resolver:
+        function: home-resolver
+      render: native
+      title: Change Ripple
   jira:workflowValidator:
     - key: change-ripple-release-gate
       name: Change Ripple release gate
@@ -181,6 +188,8 @@ modules:
       handler: index.panelHandler
     - key: addEquipmentToChange
       handler: index.addEquipmentToChange
+    - key: home-resolver
+      handler: index.homeHandler
     - key: releaseGateFn
       handler: index.validateRelease
     - key: changeEditedFn
@@ -200,6 +209,8 @@ resources:
     path: src/frontend/panel.jsx
   - key: byline
     path: src/frontend/byline.jsx
+  - key: home
+    path: src/frontend/home.jsx
 app:
   runtime:
     name: nodejs26.x

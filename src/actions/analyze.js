@@ -133,7 +133,7 @@ export function evidenceChips(finding) {
 export function dedupeSiblings(siblings) {
   const seen = new Map();
   for (const s of siblings) {
-    const key = `${s.tag}|${s.entity}`;
+    const key = `${s.tag}|${s.parameter}`;
     if (!seen.has(key)) {
       seen.set(key, {
         tag: s.tag,

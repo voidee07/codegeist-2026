@@ -61,7 +61,9 @@ function Finding({ finding, reasons, busy, onDecide }) {
           <Strong>{finding.where}</Strong>
         </Text>
         {finding.decision === 'include' && <Lozenge appearance="inprogress">Included</Lozenge>}
-        {finding.decision === 'skip' && <Lozenge>{`Skipped: ${reasonLabel || finding.reason}`}</Lozenge>}
+        {finding.decision === 'skip' && (
+          <Lozenge>{`${finding.skippedBy === 'page-owner' ? 'Skipped by page owner' : 'Skipped'}: ${reasonLabel || finding.reason}`}</Lozenge>
+        )}
       </Inline>
       <Box xcss={quote}>
         <Text>{finding.currentText}</Text>

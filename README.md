@@ -15,7 +15,8 @@ A plant raises an engineering change (ECO) such as "FL-208 bolt torque 12 → 14
 | **Rovo agent** "Change Ripple" | Ask *"What does ECO-1 make stale?"* It lists each affected page and the step or row, the current text, a suggested rewrite and the evidence, plus related equipment that shares the old value. It can add confirmed equipment to the change, create revision tasks and load a demo plant. |
 | **Jira panel** on the change | Findings per page with evidence chips and **Include / Skip** (with a reason), a release-readiness banner, and **Create revision tasks**: one task per page, assigned to the page owner and linked to the change. |
 | **Workflow gate** (validator) | Blocks *Implemented* (or any transition you add it to) while findings are undecided, pages lack a task, or tasks are still open. |
-| **Confluence badge** (byline) | "Outdated by ECO-1" on affected pages, re-checked live, so it clears as soon as the page is fixed. |
+| **Confluence badge** (byline) | "Outdated by ECO-1" on affected pages, re-checked live, so it clears as soon as the page is fixed. The page owner can mark it "not needed" with a reason, which syncs back to Jira as a Skip. |
+| **Jira home page** (Apps → Change Ripple) | Load or refresh a demo plant without Rovo, and links to the demo changes. |
 
 ### How it decides
 
@@ -31,10 +32,10 @@ There's no paid key and no data leaves Atlassian. An optional Forge LLM second o
 ## Try it (judges)
 
 1. **Install** the app from the installation link (Jira required, Confluence too). Use a site with Rovo enabled.
-2. **Load a demo plant.** Open Rovo chat, pick the **Change Ripple** agent and say *"Load the assembly-line demo plant"* (or *"…pharma tablet-plant demo"*). It creates a Confluence space of SOPs and a Jira project **ECO** with two example changes. Wait about a minute for search to index the pages.
+2. **Load a demo plant.** In Jira open **Apps → Change Ripple** and click **Load: Assembly line** (or the pharma plant). Or, with Rovo, ask the **Change Ripple** agent *"Load the assembly-line demo plant"*. This creates a Confluence space of SOPs and a Jira project **ECO** with example changes. Wait about a minute for search to index the pages.
 3. **Ask the agent** *"What does ECO-1 make stale?"*. When it asks about FL-305, answer **"Yes, add FL-305"** or **"No"**.
 4. **Open ECO-1 in Jira** and click the **Change Ripple** app icon to add the panel. Include or skip the findings, then click **Create revision tasks**.
-5. **Open a flagged page** in Confluence (e.g. *SOP-017 Flange assembly*). The byline shows **Outdated by ECO-1**. Change 12 Nm to 14 Nm and reload: the badge clears.
+5. **Open a flagged page** in Confluence (e.g. *SOP-017 Flange assembly*). The byline shows **Outdated by ECO-1**. Change 12 Nm to 14 Nm and reload: the badge clears. A page owner can also click the badge → **Not needed for this page** with a reason. Jira picks this up as a Skip, and the page no longer holds the release.
 6. **Optional, the release gate.** Jira settings → Work items → Workflows → edit the ECO project's workflow → add the **Change Ripple release gate** validator to the transition into *Done* (or *Implemented*). Moving ECO-1 there is then blocked until every revision task is closed.
 
 To refresh demo pages after an update, say *"Refresh the assembly demo plant"*.
@@ -59,13 +60,13 @@ Issue-updated trigger ──┘        │                ├─ targeted CQL se
 
 ```
 npm install
-npm test                 # 86 unit tests (vitest)
+npm test                 # 108 tests incl. a 22-step end-to-end test (vitest)
 forge lint
 forge deploy -e development
 forge install --upgrade  # after scope changes
 ```
 
-Requires Node ≥ 22.23 and Forge CLI 16. Design notes and decisions: [docs/DESIGN.md](docs/DESIGN.md). Research: [docs/RESEARCH.md](docs/RESEARCH.md), [docs/MANUFACTURING.md](docs/MANUFACTURING.md).
+Requires Node ≥ 22.23 and Forge CLI 16. Design notes and decisions: [docs/DESIGN.md](docs/DESIGN.md). Architecture and user journey: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Testing guide: [docs/TESTING.md](docs/TESTING.md). Research: [docs/RESEARCH.md](docs/RESEARCH.md), [docs/MANUFACTURING.md](docs/MANUFACTURING.md).
 
 ## Limitations
 

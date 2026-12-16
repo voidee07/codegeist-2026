@@ -7,13 +7,13 @@
 import { kvs } from '@forge/kvs';
 import { jira, confluence } from '../atlassian/client.js';
 import { analyzeChange } from '../actions/analyze.js';
-import { withDecisions, pagesNeedingTasks, revisionTaskDescription, readiness } from '../core/review.js';
+import { withDecisions, pagesNeedingTasks, revisionTaskDescription, readiness, pageSkipState, applyOwnerSkip } from '../core/review.js';
 import { readinessSnapshot } from '../core/gate.js';
 import { pageStatus } from '../core/staleness.js';
+import { logLine, logError, since } from '../core/log.js';
 
 /** Content property on affected Confluence pages, read by the byline badge. */
 export const PAGE_PROPERTY = 'change-ripple-ecos-7f3c';
-import { logLine, logError, since } from '../core/log.js';
 
 export async function loadAnalysis(issueKey, refresh) {
   if (!refresh) {
@@ -127,6 +127,7 @@ export async function markPages(issueKey, analysis) {
     const existing = await confluence.getPageProperty(page.pageId, PAGE_PROPERTY);
     const ecos = { ...(existing?.value?.ecos || {}) };
     ecos[issueKey] = {
+      ...(ecos[issueKey]?.skipped ? { skipped: ecos[issueKey].skipped } : {}),
       summary: analysis.summary,
       facts: analysis.facts.map(({ entity, parameter, from, to, groups, aliases }) => ({ entity, parameter, from, to, groups, aliases })),
       analyzedAt: analysis.analyzedAt,
@@ -134,4 +135,65 @@ export async function markPages(issueKey, analysis) {
     await confluence.setPageProperty(page.pageId, PAGE_PROPERTY, { ecos });
   }
   logLine('page-marker', { eco: issueKey, pages: affected.length });
+}
+
+const affectedPages = (pages) => pages.filter((p) => p.findings.some((f) => f.actionable));
+
+/**
+ * Keep Jira decisions and Confluence page markers in step, both ways:
+ *  1. a page owner's "not needed" from the Confluence badge becomes a Skip
+ *     on that page's findings (unless an engineer decided later);
+ *  2. a page whose findings are all skipped gets `skipped` on its marker,
+ *     so the badge stops saying "Outdated"; un-skipping removes it.
+ * Only the pages given (default: every page with actionable findings).
+ */
+export async function reconcilePages(issueKey, { pageIds } = {}) {
+  const analysis = await kvs.get(`analysis:${issueKey}`);
+  if (!analysis?.pages) return { changed: false };
+  let decisions = (await kvs.get(`decisions:${issueKey}`)) || {};
+  let pages = withDecisions(analysis, decisions).filter((p) => !pageIds || pageIds.includes(p.pageId));
+  pages = affectedPages(pages);
+
+  const props = await Promise.all(
+    pages.map((p) => confluence.getPageProperty(p.pageId, PAGE_PROPERTY).catch(() => null)),
+  );
+
+  // 1. Import owner dismissals.
+  let imported = 0;
+  pages.forEach((page, i) => {
+    const entry = props[i]?.value?.ecos?.[issueKey];
+    if (entry?.skipped?.source !== 'page-owner') return;
+    const result = applyOwnerSkip(page, decisions, entry.skipped);
+    if (result.changed) {
+      decisions = result.decisions;
+      imported += 1;
+    }
+  });
+  if (imported) {
+    await kvs.set(`decisions:${issueKey}`, decisions);
+    pages = affectedPages(withDecisions(analysis, decisions)).filter((p) => !pageIds || pageIds.includes(p.pageId));
+  }
+
+  // 2. Push skip state to the markers.
+  let markers = 0;
+  for (const [i, page] of pages.entries()) {
+    const prop = props[i];
+    const ecos = { ...(prop?.value?.ecos || {}) };
+    const entry = ecos[issueKey];
+    if (!entry) continue;
+    const state = pageSkipState(page);
+    const keepUndo = !state && entry.skipped?.undone ? entry.skipped : null;
+    const want = state ? { reason: state.reason, source: state.source, by: state.by, at: state.at } : keepUndo;
+    if (JSON.stringify(entry.skipped ?? null) === JSON.stringify(want)) continue;
+    ecos[issueKey] = { ...entry };
+    if (want) ecos[issueKey].skipped = want;
+    else delete ecos[issueKey].skipped;
+    await confluence.setPageProperty(page.pageId, PAGE_PROPERTY, { ecos }).catch((e) => logError('page-marker', e, { eco: issueKey }));
+    markers += 1;
+  }
+  if (imported || markers) {
+    await saveReadiness(issueKey);
+    logLine('reconcile', { eco: issueKey, ownerSkips: imported, markers });
+  }
+  return { changed: imported > 0 || markers > 0 };
 }

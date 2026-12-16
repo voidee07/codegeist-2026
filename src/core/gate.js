@@ -12,7 +12,7 @@ export function readinessSnapshot({ status = 'ok', readiness, tasks = {}, analyz
     pending: readiness?.pending ?? 0,
     pagesToUpdate: readiness?.pagesToUpdate ?? 0,
     tasksMissing: readiness?.tasksMissing ?? 0,
-    taskKeys: Object.values(tasks).map((t) => t.key),
+    taskKeys: readiness?.taskKeys ?? Object.values(tasks).map((t) => t.key),
     analyzedAt: analyzedAt ?? new Date().toISOString(),
     outdated: false,
   };
