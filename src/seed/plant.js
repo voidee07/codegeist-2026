@@ -38,6 +38,7 @@ export const PAGES = [
       table(
         ['Item', 'Bolt', 'Torque (Nm)', 'Tool'],
         ['FL-208', 'M8', '12', 'TW-3'],
+        ['FL-208A', 'M8', '12', 'TW-3'],
         ['FL-305', 'M8', '12', 'TW-3'],
         ['FL-410', 'M10', '25', 'TW-4'],
       ),

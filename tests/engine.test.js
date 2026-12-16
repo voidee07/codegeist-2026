@@ -53,7 +53,7 @@ describe('sections', () => {
     expect(units[4]).toMatchObject({ label: 'Procedure · Step 4', heading: 'Procedure' });
 
     const rows = splitUnits(page('wi-line2-assembly').adf).filter((u) => u.kind === 'tableRow');
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows[0]).toMatchObject({ text: 'FL-208 | M8 | 12 | TW-3', headerCells: ['Item', 'Bolt', 'Torque (Nm)', 'Tool'] });
   });
 });
@@ -94,8 +94,9 @@ describe('torque change on FL-208', () => {
     expect(stale).toHaveLength(1);
     expect(stale[0].text).toBe('FL-208 | M8 | 12 | TW-3');
     expect(stale[0].suggestion).toBe('FL-208 | M8 | 14 | TW-3');
-    // FL-305 has the same torque but is different equipment: suggested, never flagged.
-    expect(result.siblings.map((s) => s.tag)).toEqual(['FL-305']);
+    // FL-208A (look-alike tag) and FL-305 share the torque but are different
+    // equipment: suggested as related, never flagged.
+    expect(result.siblings.map((s) => s.tag)).toEqual(['FL-208A', 'FL-305']);
   });
 
   it('sends implied group statements to review', () => {

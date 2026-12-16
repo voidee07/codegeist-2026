@@ -31,11 +31,14 @@ modules:
           document owner decides.
 
         Use the load-demo-plant action only when the user asks to load, set up
-        or reset the demo data.
+        or reset the demo data. There are two demo profiles: "assembly" (a
+        Line 2 assembly area: bolt torque, valve openings) and "pharma" (a
+        tablet plant: drying temperature, press force and speed). Pass
+        "both" if the user wants everything.
       conversationStarters:
-        - Load the demo plant
+        - Load both demo plants
         - What does ECO-1 make stale?
-        - Which SOPs mention the old value for ECO-2?
+        - Which documents still use the old values for ECO-4?
       actions:
         - analyze-change-impact
         - load-demo-plant
@@ -62,6 +65,12 @@ modules:
         Creates Change Ripple demo data: a "Plant SOPs" Confluence space with
         example SOPs and a Jira project "Engineering Changes" with two example
         changes. Skips anything that already exists.
+      inputs:
+        profile:
+          title: Demo profile
+          type: string
+          required: false
+          description: Which demo plant to load, "assembly" (default), "pharma" (tablet plant) or "both".
   function:
     - key: analyzeChangeImpact
       handler: index.analyzeChangeImpact

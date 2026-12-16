@@ -12,7 +12,8 @@
 import { confluence, jira } from '../atlassian/client.js';
 import { factsFromEco } from '../core/facts.js';
 import { analyzePage, pageStatus } from '../core/staleness.js';
-import { PLANT_SPACE } from '../seed/plant.js';
+import { DEMO_SPACE_KEYS } from '../seed/profiles.js';
+import { logLine, logError, since } from '../core/log.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
 const MAX_PAGES = 40;
@@ -47,8 +48,10 @@ export async function analyzeChange(ecoKey) {
   for (const fact of facts) {
     for (const id of await confluence.searchPageIds(`type = page AND text ~ "\\"${fact.entity}\\""`)) ids.add(id);
   }
-  const sopSpace = await confluence.getSpace(PLANT_SPACE.key);
-  if (sopSpace) for (const page of await confluence.listPages(sopSpace.id)) ids.add(page.id);
+  for (const spaceKey of DEMO_SPACE_KEYS) {
+    const space = await confluence.getSpace(spaceKey);
+    if (space) for (const page of await confluence.listPages(space.id)) ids.add(page.id);
+  }
 
   const pages = [];
   for (const id of [...ids].slice(0, MAX_PAGES)) {
@@ -71,12 +74,34 @@ export async function analyzeChangeImpact(payload) {
   if (!ecoKey) {
     return { status: 'need-input', message: 'Which engineering change? Give a Jira key such as ECO-1.' };
   }
-  const result = await analyzeChange(ecoKey);
-  if (!result.pages) return result;
+  const start = Date.now();
+  let result;
+  try {
+    result = await analyzeChange(ecoKey);
+  } catch (error) {
+    logError('analyze', error, { eco: ecoKey });
+    return { status: 'error', message: `Could not analyse ${ecoKey}: ${error.message}` };
+  }
+  if (!result.pages) {
+    logLine('analyze', { eco: ecoKey, status: result.status, ms: since(start) });
+    return result;
+  }
 
   const withFindings = result.pages.filter((p) => p.findings.length);
   const stale = withFindings.filter((p) => pageStatus(p.findings) === 'stale');
   const review = withFindings.filter((p) => pageStatus(p.findings) === 'review');
+  const siblings = dedupeSiblings(result.pages.flatMap((p) => p.siblings.map((s) => ({ ...s, page: p.title }))));
+
+  logLine('analyze', {
+    eco: ecoKey,
+    facts: result.facts.length,
+    scanned: result.pagesScanned,
+    stale: stale.length,
+    review: review.length,
+    other: withFindings.length - stale.length - review.length,
+    related: siblings.map((s) => s.tag),
+    ms: since(start),
+  });
 
   return {
     ecoKey: result.ecoKey,
@@ -97,7 +122,7 @@ export async function analyzeChangeImpact(payload) {
           evidence: evidenceChips(f),
         })),
     })),
-    relatedEquipment: dedupeSiblings(result.pages.flatMap((p) => p.siblings.map((s) => ({ ...s, page: p.title })))),
+    relatedEquipment: siblings,
   };
 }
 

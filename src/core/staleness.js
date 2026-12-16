@@ -42,10 +42,40 @@ const UNIT_SPELLINGS = {
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Regex for a number that is not part of a tag or a larger number. */
+/**
+ * Regex for a number that is not part of a tag or a larger number.
+ * Decimals match with either separator ("2.5" or "2,5").
+ */
 function numberPattern(number) {
-  return `(?<![\\w.\\-])${escapeRegex(String(number))}(?![\\d.])`;
+  const digits = escapeRegex(String(number)).replace('\\.', '[.,]');
+  return `(?<![\\w.,\\-])${digits}(?![\\d]|[.,]\\d)`;
 }
+
+/**
+ * Range or transition that starts or ends with the value: "12-14 Nm",
+ * "12–14", "10 to 12 Nm", "from 55 °C to 60 °C". The other number must not
+ * be part of a tag ("FL-208 to 12 Nm" is not a range).
+ */
+function inRange(text, value) {
+  const num = numberPattern(value.number);
+  const unit = '(?:\\s*(?:%|°\\s?[a-z]|[a-z]{1,4}))?';
+  const sep = '\\s*(?:-|–|—|to)\\s*';
+  const other = '(?<![\\w.,\\-])\\d+(?:[.,]\\d+)?';
+  return new RegExp(`${num}${unit}${sep}\\d|${other}${unit}${sep}${num}`, 'i').test(text);
+}
+
+/**
+ * Regex for the changed entity that tolerates case and spacing:
+ * FL-208, fl-208, FL 208 and FL208 all match; FL-2080 and FL-208A don't.
+ */
+function entityPattern(entity) {
+  const match = String(entity).match(/^([A-Za-z]+)[-\s]?(\d+[A-Za-z]?)$/);
+  const body = match ? `${escapeRegex(match[1])}[-\\s]?${escapeRegex(match[2])}` : escapeRegex(entity);
+  return new RegExp(`(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`, 'i');
+}
+
+const sameTag = (a, b) => squashTag(a) === squashTag(b);
+const squashTag = (tag) => String(tag).toUpperCase().replace(/[-\s]/g, '');
 
 /**
  * Does `text` state `value`? "12 Nm", "12Nm" and "12 newton metres" all count.
@@ -93,21 +123,26 @@ function mentionsGroup(text, groups) {
  */
 export function scoreUnit(unit, fact, page = {}) {
   const headerText = (unit.headerCells || []).join(' ');
-  const tagsInUnit = unit.text.match(TAG_PATTERN) || [];
-  const exact = tagsInUnit.includes(fact.entity);
-  const otherEquipment = !exact && tagsInUnit.some((tag) => tag !== fact.entity && !isDocumentId(tag));
+  const entityRe = entityPattern(fact.entity);
+  const exact = entityRe.test(unit.text);
+  const others = (unit.text.match(TAG_PATTERN) || []).filter(
+    (tag) => !sameTag(tag, fact.entity) && !isDocumentId(tag),
+  );
+  const otherEquipment = !exact && others.length > 0;
   const headingContext = `${page.title || ''} ${unit.heading || ''}`;
-  const inHeading = !exact && new RegExp(`\\b${escapeRegex(fact.entity)}\\b`).test(headingContext);
+  const inHeading = !exact && entityRe.test(headingContext);
   const inGroup =
     !exact && !inHeading && !otherEquipment &&
     (mentionsGroup(unit.text, fact.groups) || mentionsGroup(headingContext, fact.groups));
 
+  const oldValue = mentionsValue(unit.text, fact.from, headerText);
   const evidence = {
     entity: exact ? 'exact' : inHeading ? 'heading' : inGroup ? 'group' : null,
     parameter: mentionsParameter(`${unit.text} ${headerText}`, fact.parameter),
-    oldValue: mentionsValue(unit.text, fact.from, headerText),
+    oldValue,
     newValue: mentionsValue(unit.text, fact.to, headerText),
-    otherEquipment: otherEquipment ? tagsInUnit.filter((t) => t !== fact.entity && !isDocumentId(t)) : [],
+    range: oldValue && inRange(unit.text, fact.from),
+    otherEquipment: otherEquipment ? others : [],
   };
 
   let score = 0;
@@ -135,6 +170,9 @@ function isDocumentId(tag) {
 function bucketFor(score, evidence) {
   if (!evidence.entity) return 'none';
   if (evidence.newValue && !evidence.oldValue && evidence.parameter) return 'up-to-date';
+  // Old value only as a range bound, or old and new side by side ("was 12,
+  // now 14"): a person has to read it.
+  if ((evidence.range || evidence.newValue) && score >= THRESHOLDS.review) return 'review';
   if (score >= THRESHOLDS.stale) return 'stale';
   if (score >= THRESHOLDS.review && evidence.oldValue) return 'review';
   if (evidence.entity === 'exact') return 'mention';
@@ -173,7 +211,7 @@ export function analyzePage(page, facts) {
       // step's first tag); tools and gauges named later in the line are not.
       if (result.evidence.otherEquipment.length && result.evidence.parameter && result.evidence.oldValue) {
         const subject = result.evidence.otherEquipment[0];
-        if (!siblings.some((s) => s.tag === subject && s.entity === fact.entity)) {
+        if (!siblings.some((s) => s.tag === subject && s.entity === fact.entity && s.parameter === fact.parameter)) {
           siblings.push({ tag: subject, entity: fact.entity, parameter: fact.parameter, unitLabel: unit.label, text: unit.text });
         }
       }

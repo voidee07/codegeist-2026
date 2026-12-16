@@ -30,7 +30,8 @@ export const PARAMETER_SYNONYMS = {
   pressure: ['pressure', 'psi', 'bar setpoint'],
   temperature: ['temperature', 'temp'],
   flow: ['flow', 'flow rate', 'flowrate'],
-  speed: ['speed', 'rpm'],
+  speed: ['speed', 'rpm', 'turret speed'],
+  force: ['force', 'compression force', 'main force'],
   interval: ['interval', 'frequency', 'every'],
 };
 
@@ -84,10 +85,10 @@ export function parameterTerms(parameter) {
  */
 export function parseValue(raw, fallbackUnit = null) {
   if (raw == null) return null;
-  const match = String(raw).match(/(-?\d+(?:\.\d+)?)\s*(%|°\s?c|[a-zA-Z·/\-]+)?/);
+  const match = String(raw).match(/(-?\d+(?:[.,]\d+)?)\s*(%|°\s?[cf]|[a-z·/\-]+)?/i);
   if (!match) return null;
-  const unit = normaliseUnit(match[2]) ?? normaliseUnit(fallbackUnit);
-  return { number: Number(match[1]), unit, raw: String(raw).trim() };
+  const unit = normaliseUnit(match[2]?.replace(/\s/g, '')) ?? normaliseUnit(fallbackUnit);
+  return { number: Number(match[1].replace(',', '.')), unit, raw: String(raw).trim() };
 }
 
 /**
@@ -134,7 +135,7 @@ export function factsFromText(summary) {
   const text = String(summary || '');
   const tag = text.match(TAG_PATTERN)?.[0];
   const pair = text.match(
-    /(-?\d+(?:\.\d+)?)\s*(%|[a-zA-Z·/]+)?\s*(?:→|->|to)\s*(-?\d+(?:\.\d+)?)\s*(%|[a-zA-Z·/]+)?/,
+    /(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+)?\s*(?:→|->|to)\s*(-?\d+(?:\.\d+)?)\s*(%|°\s?[cf]|[a-z·/]+)?/i,
   );
   if (!tag || !pair) return [];
 
@@ -148,7 +149,7 @@ export function factsFromText(summary) {
   }
   if (!parameter) return [];
 
-  const unit = normaliseUnit(pair[4] || pair[2]);
+  const unit = normaliseUnit((pair[4] || pair[2])?.replace(/\s/g, ''));
   const groups = [...text.matchAll(/\b(Line\s+\d+|Unit\s+\d+|Area\s+\d+)\b/gi)].map((m) => m[1]);
   return [
     {
