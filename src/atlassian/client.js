@@ -84,6 +84,17 @@ export const confluence = {
     };
   },
 
+  /** New version of a page with an ADF body. */
+  updatePage(pageId, title, adf, currentVersion, message) {
+    return call('confluence', 'PUT', route`/wiki/api/v2/pages/${pageId}`, {
+      id: pageId,
+      status: 'current',
+      title,
+      body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) },
+      version: { number: currentVersion + 1, message },
+    });
+  },
+
   /** CQL search returning page ids, e.g. text ~ "FL-208". */
   async searchPageIds(cql, limit = 25) {
     const result = await call('confluence', 'GET', route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
@@ -145,6 +156,10 @@ export const jira = {
     if (!keys.length) return {};
     const issues = await this.search(`key in (${keys.join(',')})`, ['status']);
     return Object.fromEntries(issues.map((i) => [i.key, i.fields.status?.statusCategory?.key]));
+  },
+
+  updateDescription(key, descriptionAdf) {
+    return call('jira', 'PUT', route`/rest/api/3/issue/${key}`, { fields: { description: descriptionAdf } });
   },
 
   getIssue(key) {

@@ -7,7 +7,7 @@ vi.mock('@forge/kvs', () => ({ kvs: { get: async () => undefined, set: async () 
 describe('app entry point', () => {
   it('loads and exports every manifest handler', async () => {
     const mod = await import('../src/index.js');
-    for (const name of ['analyzeChangeImpact', 'loadDemoPlant', 'panelHandler']) {
+    for (const name of ['analyzeChangeImpact', 'loadDemoPlant', 'panelHandler', 'addEquipmentToChange', 'createRevisionTasksAction']) {
       expect(typeof mod[name]).toBe('function');
     }
   });

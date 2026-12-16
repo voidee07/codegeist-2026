@@ -14,17 +14,20 @@ import { confluence, jira } from '../atlassian/client.js';
 import { ECO_PROJECT, ecoDescription } from '../seed/plant.js';
 import { PROFILES, resolveProfiles } from '../seed/profiles.js';
 import { logLine, logError, since } from '../core/log.js';
+import { adfText } from '../core/adf.js';
 
 const DEMO_LABEL = 'change-ripple-demo';
 
 export async function loadDemoPlant(payload, context) {
   const start = Date.now();
   const profileKeys = resolveProfiles(payload?.profile);
+  const refresh = payload?.refresh === true || String(payload?.refresh).toLowerCase() === 'true';
   try {
-    const result = await seed(profileKeys, context?.principal?.accountId);
+    const result = await seed(profileKeys, context?.principal?.accountId, refresh);
     logLine('load-demo-plant', {
       profiles: profileKeys,
       created: result.created.length,
+      refreshed: result.refreshed.length,
       existing: result.alreadyPresent.length,
       ecos: result.ecoKeys,
       ms: since(start),
@@ -36,8 +39,9 @@ export async function loadDemoPlant(payload, context) {
   }
 }
 
-async function seed(profileKeys, accountId) {
+async function seed(profileKeys, accountId, refresh) {
   const created = [];
+  const refreshed = [];
   const alreadyPresent = [];
   const ecoKeys = [];
 
@@ -69,8 +73,17 @@ async function seed(profileKeys, accountId) {
     }
 
     for (const page of profile.pages) {
-      if (await confluence.findPage(space.id, page.title)) {
-        alreadyPresent.push(page.title);
+      const existing = await confluence.findPage(space.id, page.title);
+      if (existing) {
+        // Refresh: bring an existing demo page up to the latest seed content.
+        // Compared as text, so unchanged pages get no new version.
+        const current = refresh ? await confluence.getPage(existing.id) : null;
+        if (current && adfText(current.adf).trim() !== adfText(page.adf).trim()) {
+          await confluence.updatePage(current.id, page.title, page.adf, current.version, 'Change Ripple demo refresh');
+          refreshed.push(page.title);
+        } else {
+          alreadyPresent.push(page.title);
+        }
         continue;
       }
       await confluence.createPage(space.id, page.title, page.adf);
@@ -100,9 +113,12 @@ async function seed(profileKeys, accountId) {
     status: 'ok',
     profiles: profileKeys.map((key) => PROFILES[key].label),
     created,
+    refreshed,
     alreadyPresent,
     ecoKeys,
     nextStep: ecoKeys.length ? `Ask: "What does ${ecoKeys[0]} make stale?"` : undefined,
-    note: 'New pages can take up to a minute to appear in Confluence search.',
+    note:
+      'New pages can take up to a minute to appear in Confluence search.' +
+      (refresh ? ' Refresh updates demo pages only; engineering changes are left as they are.' : ''),
   };
 }

@@ -14,10 +14,11 @@
 import { makeResolver } from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import { jira } from '../atlassian/client.js';
-import { analyzeChange, evidenceChips, dedupeSiblings } from '../actions/analyze.js';
+import { evidenceChips, dedupeSiblings } from '../actions/analyze.js';
 import { pageStatus } from '../core/staleness.js';
-import { withDecisions, readiness, pagesNeedingTasks, revisionTaskDescription, SKIP_REASONS } from '../core/review.js';
-import { logLine, logError, since } from '../core/log.js';
+import { withDecisions, readiness, SKIP_REASONS } from '../core/review.js';
+import { logLine, logError } from '../core/log.js';
+import { loadAnalysis, createRevisionTasks } from '../review/service.js';
 
 const handlers = {};
 
@@ -26,27 +27,6 @@ const issueKeyOf = (context) => {
   if (!key) throw new Error('This panel only works on a Jira work item.');
   return key;
 };
-
-async function loadAnalysis(issueKey, refresh) {
-  if (!refresh) {
-    const cached = await kvs.get(`analysis:${issueKey}`);
-    if (cached) return cached;
-  }
-  const start = Date.now();
-  const result = await analyzeChange(issueKey);
-  const stored = { ...result, analyzedAt: new Date().toISOString() };
-  if (result.pages) await kvs.set(`analysis:${issueKey}`, stored);
-  logLine('panel-analyze', {
-    eco: issueKey,
-    status: result.status ?? 'ok',
-    candidates: result.candidates?.total,
-    scanned: result.pagesScanned,
-    truncated: result.candidates?.truncated || undefined,
-    pages: result.pages?.length,
-    ms: since(start),
-  });
-  return stored;
-}
 
 /** Everything the panel shows. */
 async function buildView(issueKey, { refresh = false } = {}) {
@@ -134,44 +114,10 @@ handlers.setDecision = async ({ payload, context }) => {
 
 handlers.createRevisionTasks = async ({ context }) => {
   const issueKey = issueKeyOf(context);
-  const projectKey = context.extension.project?.key || issueKey.split('-')[0];
-  const start = Date.now();
-
-  const analysis = await loadAnalysis(issueKey, false);
-  if (!analysis.pages) return { issueKey, status: analysis.status, message: analysis.message };
-  const decisions = (await kvs.get(`decisions:${issueKey}`)) || {};
-  const tasksKey = `tasks:${issueKey}`;
-  const tasks = (await kvs.get(tasksKey)) || {};
-
-  const todo = pagesNeedingTasks(withDecisions(analysis, decisions), tasks);
-  const created = [];
-  const failed = [];
-  for (const page of todo) {
-    const fields = {
-      projectKey,
-      summary: `Update "${page.title}" for ${issueKey}`,
-      descriptionAdf: revisionTaskDescription({ ecoKey: issueKey, facts: analysis.facts, page, pageUrl: page.url }),
-      labels: ['change-ripple-task', `ripple-${issueKey.toLowerCase()}`],
-    };
-    try {
-      // Assign to the page owner; fall back to unassigned if Jira refuses
-      // (owner not assignable in this project).
-      const issue = await jira
-        .createIssue({ ...fields, assigneeId: page.ownerId })
-        .catch(() => jira.createIssue(fields));
-      await jira.linkIssues(issueKey, issue.key).catch((e) => logError('panel-link', e, { eco: issueKey }));
-      tasks[page.pageId] = { key: issue.key, createdAt: new Date().toISOString() };
-      created.push(issue.key);
-    } catch (error) {
-      logError('panel-task', error, { eco: issueKey });
-      failed.push(page.title);
-    }
-  }
-  await kvs.set(tasksKey, tasks);
-  logLine('panel-tasks', { eco: issueKey, created, failed: failed.length, ms: since(start) });
-
+  const result = await createRevisionTasks(issueKey, context.extension.project?.key);
+  if (result.status !== 'ok') return { issueKey, status: result.status, message: result.message };
   const view = await buildView(issueKey);
-  return { ...view, created, failed };
+  return { ...view, created: result.created, failed: result.failed };
 };
 
 export const panelHandler = makeResolver(handlers);

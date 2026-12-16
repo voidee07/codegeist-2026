@@ -26,9 +26,28 @@ modules:
           the evidence in plain words.
         - Mention-only pages are listed briefly at the end.
         - If relatedEquipment is not empty, ask whether those items should be
-          included in the change too. Never assume they should.
+          included in the change too. Never assume they should. If the user
+          says yes, call add-equipment-to-change with the change key, the
+          equipment tags they confirmed, sameAs set to the equipment they
+          share the old value with, and the parameter; then offer to run the
+          analysis again. If the user says no, leave the change as it is.
         - Never claim a document was edited. Change Ripple suggests edits; the
           document owner decides.
+
+        When the user asks to raise issues, create tasks or assign the updates,
+        call create-revision-tasks with the change key. It creates one Jira
+        task per page to update, assigned to the page owner and linked to the
+        change. Report the task keys and pages, and any note it returns.
+        Only offer what your actions can do: do not offer sub-tasks, comments
+        or edits to Confluence pages.
+
+        If the user asks what you can do, say: analyse a change and list the
+        stale or needs-review sections with suggested text and evidence;
+        suggest related equipment and, on request, add it to the change;
+        create revision tasks for the page owners; load or refresh a demo
+        plant. In the Jira work item, the Change Ripple
+        panel adds Include/Skip per finding, a release-readiness status and
+        one revision task per page. You never edit Confluence documents.
 
         Use the load-demo-plant action only when the user asks to load, set up
         or reset the demo data. There are two demo profiles: "assembly" (a
@@ -36,7 +55,8 @@ modules:
         tablet plant: drying temperature, press force and speed). They are
         separate plants for separate customers: load only the one the user
         names. If they don't say which, ask. Pass "both" only if the user
-        explicitly asks for both.
+        explicitly asks for both. Pass refresh=true when the user asks to
+        refresh, reset or update the demo pages.
       conversationStarters:
         - Load the assembly-line demo plant
         - Load the pharma tablet-plant demo
@@ -44,6 +64,8 @@ modules:
       actions:
         - analyze-change-impact
         - load-demo-plant
+        - add-equipment-to-change
+        - create-revision-tasks
   action:
     - key: analyze-change-impact
       name: Analyze change impact
@@ -73,6 +95,52 @@ modules:
           type: string
           required: false
           description: Which demo plant to load, "assembly" (default), "pharma" (tablet plant) or "both".
+        refresh:
+          title: Refresh existing pages
+          type: boolean
+          required: false
+          description: Update existing demo pages to the latest demo content.
+    - key: create-revision-tasks
+      name: Create revision tasks
+      function: createTasksFn
+      actionVerb: CREATE
+      description: >
+        Creates one Jira task per Confluence page an engineering change makes
+        stale, assigned to the page owner and linked to the change.
+      inputs:
+        ecoKey:
+          title: Engineering change key
+          type: string
+          required: false
+          description: The Jira key of the engineering change, for example ECO-1.
+    - key: add-equipment-to-change
+      name: Add equipment to change
+      function: addEquipmentToChange
+      actionVerb: UPDATE
+      description: >
+        Adds confirmed related equipment to an engineering change's change
+        table, copying the row of the equipment it shares the old value with.
+      inputs:
+        ecoKey:
+          title: Engineering change key
+          type: string
+          required: false
+          description: The Jira key of the engineering change, for example ECO-1.
+        equipment:
+          title: Equipment to add
+          type: string
+          required: true
+          description: Equipment tags to add, comma separated, for example "FL-305".
+        sameAs:
+          title: Same change as
+          type: string
+          required: false
+          description: The equipment already in the change whose row to copy, for example FL-208.
+        parameter:
+          title: Parameter
+          type: string
+          required: false
+          description: The parameter to copy, for example torque. Omit to copy all rows of sameAs.
   jira:issuePanel:
     - key: change-ripple-panel
       resource: panel
@@ -88,6 +156,10 @@ modules:
   function:
     - key: panel-resolver
       handler: index.panelHandler
+    - key: addEquipmentToChange
+      handler: index.addEquipmentToChange
+    - key: createTasksFn
+      handler: index.createRevisionTasksAction
     - key: analyzeChangeImpact
       handler: index.analyzeChangeImpact
     - key: loadDemoPlant
