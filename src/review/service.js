@@ -10,7 +10,7 @@ import { analyzeChange } from '../actions/analyze.js';
 import { withDecisions, pagesNeedingTasks, revisionTaskDescription, readiness, pageSkipState, applyOwnerSkip } from '../core/review.js';
 import { readinessSnapshot } from '../core/gate.js';
 import { pageStatus } from '../core/staleness.js';
-import { logLine, logError, since } from '../core/log.js';
+import { logLine, logError, since, stopwatch } from '../core/log.js';
 
 /** Content property on affected Confluence pages, read by the byline badge. */
 export const PAGE_PROPERTY = 'change-ripple-ecos-7f3c';
@@ -22,12 +22,16 @@ export async function loadAnalysis(issueKey, refresh) {
   }
   const start = Date.now();
   const result = await analyzeChange(issueKey);
+  const t = stopwatch();
   const stored = { ...result, analyzedAt: new Date().toISOString() };
   if (result.pages) {
     await kvs.set(`analysis:${issueKey}`, stored);
+    t.lap('cache');
     await markPages(issueKey, stored).catch((e) => logError('page-marker', e, { eco: issueKey }));
+    t.lap('markers');
   }
   await saveReadiness(issueKey, stored);
+  t.lap('readiness');
   logLine('review-analyze', {
     eco: issueKey,
     status: result.status ?? 'ok',
@@ -35,6 +39,8 @@ export async function loadAnalysis(issueKey, refresh) {
     scanned: result.pagesScanned,
     truncated: result.candidates?.truncated || undefined,
     pages: result.pages?.length,
+    ...result.timings,
+    ...t.fields(),
     ms: since(start),
   });
   return stored;

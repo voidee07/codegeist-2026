@@ -16,7 +16,7 @@ import { aliasesFromAdf, mergeAliasMaps, applyAliases } from '../core/aliases.js
 import { analyzePage, pageStatus } from '../core/staleness.js';
 import { llmEnabled, runLlmCheck } from '../atlassian/llm.js';
 import { DEMO_SPACE_KEYS } from '../seed/profiles.js';
-import { logLine, logError, since } from '../core/log.js';
+import { stopwatch } from '../core/log.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
 const MAX_PAGES = 40;
@@ -31,7 +31,9 @@ export function resolveIssueKey(payload) {
 }
 
 export async function analyzeChange(ecoKey) {
+  const t = stopwatch();
   const issue = await jira.getIssue(ecoKey);
+  t.lap('issue');
   if (!issue) return { status: 'not-found', message: `No Jira work item ${ecoKey} is visible to you.` };
 
   const facts = factsFromEco({
@@ -53,26 +55,32 @@ export async function analyzeChange(ecoKey) {
   const found = await Promise.all(queries.map((cql) => confluence.searchPageIds(cql).catch(() => [])));
   for (const list of found) for (const id of list) ids.add(id);
   const searched = ids.size;
+  t.lap('search');
   for (const spaceKey of DEMO_SPACE_KEYS) {
     const space = await confluence.getSpace(spaceKey);
     if (!space) continue;
     const pages = await confluence.listPages(space.id);
     if (pages.length <= SMALL_SPACE) for (const page of pages) ids.add(page.id);
   }
+  t.lap('list');
 
   // Fetch pages in small parallel batches: the panel resolver has a 25 s limit.
   const fetched = await fetchPages([...ids].slice(0, MAX_PAGES));
+  t.lap('fetch');
 
   // Aliases from any equipment register among the candidates ("Flange 208"
   // for FL-208), then search once more for pages that only use an alias.
   const factsWithAliases = applyAliases(facts, mergeAliasMaps(...fetched.map((p) => aliasesFromAdf(p.adf))));
   const aliasCql = aliasQueries(factsWithAliases);
+  t.lap('score');
   if (aliasCql.length) {
     const before = ids.size;
     const more = await Promise.all(aliasCql.map((cql) => confluence.searchPageIds(cql).catch(() => [])));
     for (const list of more) for (const id of list) ids.add(id);
+    t.lap('aliasSearch');
     const extra = [...ids].slice(before).slice(0, Math.max(0, MAX_PAGES - fetched.length));
     fetched.push(...(await fetchPages(extra)));
+    t.lap('aliasFetch');
   }
 
   const pages = [];
@@ -81,6 +89,7 @@ export async function analyzeChange(ecoKey) {
     if (result.findings.length === 0 && result.siblings.length === 0) continue;
     pages.push({ ...result, webui: page.webui, url: page.url, ownerId: page.ownerId });
   }
+  t.lap('score');
 
   // Optional AI second opinion on review findings (flag off by default).
   let ai = null;
@@ -88,6 +97,7 @@ export async function analyzeChange(ecoKey) {
     const result = await runLlmCheck(pages);
     pages.splice(0, pages.length, ...result.pages);
     ai = { checked: result.checked, tokens: result.tokens };
+    t.lap('llm');
   }
 
   const order = { stale: 0, review: 1, 'up-to-date': 2, mention: 3 };
@@ -99,6 +109,7 @@ export async function analyzeChange(ecoKey) {
     facts: factsWithAliases,
     pagesScanned: fetched.length,
     ai,
+    timings: t.fields(),
     candidates: { queries: queries.length + aliasCql.length, fromSearch: searched, total: ids.size, truncated: ids.size > MAX_PAGES },
     pages,
   };

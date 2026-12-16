@@ -19,3 +19,21 @@ export function logError(tag, error, fields = {}) {
 
 /** Milliseconds since `start`. */
 export const since = (start) => Date.now() - start;
+
+/**
+ * Phase timer: `const t = stopwatch(); ...; t.lap('search'); ...; t.lap('fetch')`.
+ * Laps with the same name add up. `t.fields()` → { ms_search: 412.3, ms_fetch: 980.1 }.
+ */
+export function stopwatch() {
+  let last = performance.now();
+  const laps = {};
+  return {
+    lap(name) {
+      const now = performance.now();
+      laps[name] = (laps[name] || 0) + (now - last);
+      last = now;
+    },
+    laps,
+    fields: () => Object.fromEntries(Object.entries(laps).map(([k, v]) => [`ms_${k}`, Math.round(v * 10) / 10])),
+  };
+}

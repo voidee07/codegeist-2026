@@ -59,8 +59,11 @@ function inRange(text, value) {
 function rangeContains(text, value, context = '') {
   if (!value || value.number == null) return false;
   const spellings = UNIT_SPELLINGS[value.unit] ?? (value.unit ? [value.unit] : []);
-  const re = /(?<![\w.,\-])(\d+(?:[.,]\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:[.,]\d+)?)\s*([^\s\d.,;)]*)/gi;
-  for (const m of String(text).matchAll(re)) {
+  const n = '(\\d+(?:[.,]\\d+)?)';
+  // "10–14 Nm", "10 to 14 Nm", and "between 10 and 14 Nm" (unit may follow either bound).
+  const dashed = new RegExp(`(?<![\\w.,\\-])${n}\\s*(?:-|–|—|to)\\s*${n}\\s*([^\\s\\d.,;)]*)`, 'gi');
+  const between = new RegExp(`between\\s+${n}\\s*(?:[^\\s\\d]{1,6}\\s+)?and\\s+${n}\\s*([^\\s\\d.,;)]*)`, 'gi');
+  for (const m of [...String(text).matchAll(dashed), ...String(text).matchAll(between)]) {
     const lo = Number(m[1].replace(',', '.'));
     const hi = Number(m[2].replace(',', '.'));
     if (!(lo < value.number && value.number < hi)) continue;
@@ -168,7 +171,16 @@ export function scoreUnit(unit, fact, page = {}) {
       ? convertedLabel(unit.text, fact.from)
       : null,
     otherEquipment: otherEquipment ? others : [],
+    changeRecord: false,
   };
+  // "torque changed from 12 Nm to 14 Nm": a record of this change, not a stale value.
+  evidence.changeRecord =
+    evidence.oldValue &&
+    evidence.newValue &&
+    new RegExp(
+      `\\b(?:changed|increased|decreased|raised|lowered|updated|revised|reduced)\\b[^.;]{0,30}?\\bfrom\\s+${numberPattern(fact.from.number)}[^.;]{0,15}?\\bto\\s+${numberPattern(fact.to.number)}`,
+      'i',
+    ).test(unit.text);
 
   let score = 0;
   if (evidence.entity === 'exact') score += WEIGHTS.entityExact;
@@ -195,6 +207,7 @@ function isDocumentId(tag) {
 function bucketFor(score, evidence) {
   if (!evidence.entity) return 'none';
   if (evidence.newValue && !evidence.oldValue && evidence.parameter) return 'up-to-date';
+  if (evidence.changeRecord) return 'up-to-date';
   // Old value only as a range bound, or old and new side by side ("was 12,
   // now 14"): a person has to read it.
   if ((evidence.range || evidence.newValue) && score >= THRESHOLDS.review) return 'review';

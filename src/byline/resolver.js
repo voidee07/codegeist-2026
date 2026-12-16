@@ -11,14 +11,17 @@ import { confluence } from '../atlassian/client.js';
 import { analyzePage, pageStatus } from '../core/staleness.js';
 import { PAGE_PROPERTY } from '../review/service.js';
 import { SKIP_REASONS } from '../core/review.js';
-import { logLine, logError } from '../core/log.js';
+import { logLine, logError, stopwatch } from '../core/log.js';
 
 /** Live status of the page for every change recorded on it. */
 export async function pageChanges(pageId) {
+  const t = stopwatch();
   const property = await confluence.getPageProperty(pageId, PAGE_PROPERTY);
+  t.lap('marker');
   const ecos = property?.value?.ecos || {};
   if (!Object.keys(ecos).length) return { pageId, changes: [], skipReasons: SKIP_REASONS };
   const page = await confluence.getPage(pageId);
+  t.lap('page');
   if (!page) return { pageId, changes: [] };
   const changes = Object.entries(ecos).map(([ecoKey, eco]) => {
     const result = analyzePage(page, eco.facts || []);
@@ -31,6 +34,8 @@ export async function pageChanges(pageId) {
       sections: actionable.map((f) => ({ where: f.label, bucket: f.bucket, text: f.text, suggestion: f.suggestion })),
     };
   });
+  t.lap('score');
+  logLine('badge', { page: pageId, ecos: changes.map((c) => `${c.ecoKey}:${c.status}`), ...t.fields() });
   return { pageId, version: page.version, changes, skipReasons: SKIP_REASONS };
 }
 

@@ -6,11 +6,12 @@
 npm test
 ```
 
-108 tests in 12 files:
+127 tests in 13 files:
 
 | Suite | What it proves |
 |---|---|
 | `e2e.test.js` (22 steps) | The **real app code** (agent actions, panel, release gate, trigger, Confluence badge) against an in-memory Jira + Confluence that behaves like the REST APIs: 404s, version conflicts, assignee rejection, content properties, CQL search. It follows the full user journey below. |
+| `industries` (19 cases) | How other sectors write documents: oil and gas relief valves (bar/psi, squashed and 5-digit ISA tags), food pasteuriser (°C/°F, heading context), aerospace in-lb torque with tolerances and "between" ranges, chemical instrument lists with a separate unit column, automotive weld current with decimal commas, pharma autoclave hold time, and records that must *not* be flagged (change logs, bolt sizes, dates). |
 | `engine`, `matching`, `profiles` | Detection: tags, aliases, units, ranges, look-alike tags, sibling equipment, both demo plants |
 | `review`, `gate`, `ecoTable`, `candidates`, `llmCheck`, `byline` | Decisions and readiness, gate rules, change-table edits, search queries, the optional AI check, badge titles |
 | `bundle` | Every function named in the manifest loads (this catches the startup-crash class of bug) |
@@ -39,6 +40,28 @@ The end-to-end steps:
 20. Missing input gets a helpful answer.
 21. The pharma plant loads separately, and the two-parameter change is analysed.
 22. The °F card is flagged.
+
+## Reading the timings
+
+Every analysis logs one line per phase (milliseconds):
+
+```
+[review-analyze] eco=ECO-1 candidates=11 scanned=11 pages=7 ms_issue=180 ms_search=420 ms_list=260 ms_fetch=910 ms_score=3.1 ms_aliasSearch=300 ms_aliasFetch=150 ms_cache=40 ms_markers=620 ms_readiness=90 ms=2980
+[badge] page=12345 ecos=ECO-1:stale ms_marker=150 ms_page=210 ms_score=0.4
+```
+
+| Field | Phase |
+|---|---|
+| `ms_issue` | Read the change from Jira |
+| `ms_search` | Targeted Confluence searches (tag spellings, group) |
+| `ms_list` | List small plant spaces in full |
+| `ms_fetch` | Fetch candidate pages, 8 at a time |
+| `ms_score` | Matching and scoring (CPU only; expect a few ms) |
+| `ms_aliasSearch` / `ms_aliasFetch` | Extra search for register aliases |
+| `ms_llm` | Optional AI check (off by default) |
+| `ms_cache`, `ms_markers`, `ms_readiness` | Save the result, write page markers, update the release snapshot |
+
+The example numbers above are illustrative. Read the real ones from `forge logs`.
 
 ## 2. Manual test on the demo site (about 20 minutes)
 

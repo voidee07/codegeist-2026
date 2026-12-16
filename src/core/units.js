@@ -3,6 +3,7 @@
  * systems a plant mixes (US tooling cards, imported equipment manuals).
  *
  *   12 Nm   ≈ 8.85 ft·lb      1 Nm  = 0.737562 ft·lb
+ *   12 Nm   ≈ 106 in·lb       1 Nm  = 8.85075 in·lb (aerospace task cards)
  *   2 bar   ≈ 29 psi          1 bar = 14.5038 psi
  *   60 °C   = 140 °F          °F    = °C × 9/5 + 32
  *
@@ -14,6 +15,7 @@
 export const UNIT_SPELLINGS = {
   nm: ['nm', 'n·m', 'n-m', 'newton metres', 'newton meters'],
   ftlb: ['ft·lb', 'ft-lb', 'ft-lbs', 'ft·lbf', 'ftlb', 'lb-ft', 'lbf·ft', 'foot-pounds'],
+  inlb: ['in·lb', 'in-lb', 'in-lbs', 'in·lbf', 'inlb', 'lb-in', 'lbf·in', 'inch-pounds', 'inch pounds'],
   '%': ['%', 'percent', 'pct'],
   bar: ['bar'],
   psi: ['psi'],
@@ -27,8 +29,9 @@ export const UNIT_SPELLINGS = {
 };
 
 const LINEAR = {
-  nm: { ftlb: 0.737562 },
-  ftlb: { nm: 1 / 0.737562 },
+  nm: { ftlb: 0.737562, inlb: 8.85075 },
+  ftlb: { nm: 1 / 0.737562, inlb: 12 },
+  inlb: { nm: 1 / 8.85075, ftlb: 1 / 12 },
   bar: { psi: 14.5038 },
   psi: { bar: 1 / 14.5038 },
 };
