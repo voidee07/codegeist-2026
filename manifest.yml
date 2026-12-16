@@ -71,11 +71,24 @@ modules:
           type: string
           required: false
           description: Which demo plant to load, "assembly" (default), "pharma" (tablet plant) or "both".
+  jira:issuePanel:
+    - key: change-ripple-panel
+      resource: panel
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Change Ripple
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   function:
+    - key: panel-resolver
+      handler: index.panelHandler
     - key: analyzeChangeImpact
       handler: index.analyzeChangeImpact
     - key: loadDemoPlant
       handler: index.loadDemoPlant
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
 app:
   runtime:
     name: nodejs26.x
@@ -97,3 +110,4 @@ permissions:
     - write:space:confluence
     - read:page:confluence
     - write:page:confluence
+    - storage:app

@@ -79,6 +79,7 @@ export const confluence = {
       ownerId: page.ownerId ?? page.authorId,
       version: page.version?.number,
       webui: page._links?.webui,
+      url: page._links?.base && page._links?.webui ? `${page._links.base}${page._links.webui}` : null,
       adf: raw ? JSON.parse(raw) : { type: 'doc', content: [] },
     };
   },
@@ -117,7 +118,7 @@ export const jira = {
     return result?.issues ?? [];
   },
 
-  createIssue({ projectKey, summary, descriptionAdf, labels = [], issueType = 'Task' }) {
+  createIssue({ projectKey, summary, descriptionAdf, labels = [], issueType = 'Task', assigneeId }) {
     return call('jira', 'POST', route`/rest/api/3/issue`, {
       fields: {
         project: { key: projectKey },
@@ -125,8 +126,25 @@ export const jira = {
         summary,
         description: descriptionAdf,
         labels,
+        ...(assigneeId ? { assignee: { accountId: assigneeId } } : {}),
       },
     });
+  },
+
+  /** "Relates" link between two work items. */
+  linkIssues(inwardKey, outwardKey, type = 'Relates') {
+    return call('jira', 'POST', route`/rest/api/3/issueLink`, {
+      type: { name: type },
+      inwardIssue: { key: inwardKey },
+      outwardIssue: { key: outwardKey },
+    });
+  },
+
+  /** Status category ("new" | "indeterminate" | "done") of each key. */
+  async statusCategories(keys) {
+    if (!keys.length) return {};
+    const issues = await this.search(`key in (${keys.join(',')})`, ['status']);
+    return Object.fromEntries(issues.map((i) => [i.key, i.fields.status?.statusCategory?.key]));
   },
 
   getIssue(key) {

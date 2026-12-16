@@ -53,13 +53,17 @@ export async function analyzeChange(ecoKey) {
     if (space) for (const page of await confluence.listPages(space.id)) ids.add(page.id);
   }
 
+  // Fetch pages in small parallel batches: the panel resolver has a 25 s limit.
   const pages = [];
-  for (const id of [...ids].slice(0, MAX_PAGES)) {
-    const page = await confluence.getPage(id);
-    if (!page) continue;
-    const result = analyzePage(page, facts);
-    if (result.findings.length === 0 && result.siblings.length === 0) continue;
-    pages.push({ ...result, webui: page.webui, ownerId: page.ownerId });
+  const queue = [...ids].slice(0, MAX_PAGES);
+  for (let i = 0; i < queue.length; i += 8) {
+    const batch = await Promise.all(queue.slice(i, i + 8).map((id) => confluence.getPage(id)));
+    for (const page of batch) {
+      if (!page) continue;
+      const result = analyzePage(page, facts);
+      if (result.findings.length === 0 && result.siblings.length === 0) continue;
+      pages.push({ ...result, webui: page.webui, url: page.url, ownerId: page.ownerId });
+    }
   }
 
   const order = { stale: 0, review: 1, 'up-to-date': 2, mention: 3 };
@@ -111,7 +115,7 @@ export async function analyzeChangeImpact(payload) {
     documents: withFindings.map((p) => ({
       page: p.title,
       status: pageStatus(p.findings),
-      link: p.webui,
+      link: p.url ?? p.webui,
       sections: p.findings
         .filter((f) => f.bucket !== 'mention')
         .map((f) => ({
@@ -138,7 +142,7 @@ export function evidenceChips(finding) {
   return chips;
 }
 
-function dedupeSiblings(siblings) {
+export function dedupeSiblings(siblings) {
   const seen = new Map();
   for (const s of siblings) {
     const key = `${s.tag}|${s.entity}`;
