@@ -67,6 +67,16 @@ Jira: ECO moved to "Approved"  ──trigger──▶ enqueue analysis (async qu
 | D11 | Bonus strategy | Aim for Rovo Agent. Adding `rovo:mcp` over the same actions is about 1 hour and counts as a stretch goal. | Only one bonus can be won, and Rovo has the strongest history (both 2025 Specialized winners won it). |
 | D12 | Data leaving the platform | **None.** No outside servers; Forge LLM is Atlassian-hosted. | Simpler install and permission approval for judges, and an easy security story for manufacturers. |
 
+### Accuracy, review and scope (added Dec 16)
+| # | Decision | Choice |
+|---|---|---|
+| D13 | What gets flagged | A section or table row is a candidate only if the **changed equipment tag** (or one of its aliases), the **parameter**, and the **old value** appear in the same unit: the same sentence, list item or table row. The same parameter on *other* equipment is not flagged. Sections that already contain the new value are marked **Up to date**. |
+| D14 | Result buckets | **Stale** (all three signals in the same unit) · **Needs review** (signals split across a section, or the entity only implied, e.g. "all Line 2 valves") · **Mention only** (tag present, parameter absent; hidden by default) |
+| D15 | Human review | Each finding can be **Include** or **Skip** (reason: different equipment / not applicable / handled elsewhere / other). Skips are saved and not re-flagged on re-run, and they're part of the audit trail. **+ Add document** covers anything missed. The gate counts only included items. |
+| D16 | Applying edits | The owner clicks **Apply suggested edit**, which writes a new Confluence page version, or edits by hand. Nothing is changed in controlled documents without an owner's action. |
+| D17 | Scope expansion | The ECO defines scope; the app never widens it on its own. It **suggests related equipment**: siblings that share the old value in the same table, line or system (e.g. V-203 and V-204 also at 40%). The engineer can tick them, which adds them to the ECO's change table and re-runs the analysis. |
+| D18 | Score | An explainable **evidence score** from fixed weights, not a probability. Entity in the same unit +0.40 (title/heading only +0.20, alias or group +0.15) · parameter name or synonym +0.25 · old value with unit +0.30 · same sentence/row bonus +0.05. Buckets: Stale ≥ 0.80, Needs review 0.50–0.79, otherwise Mention only. The UI shows the bucket plus **evidence chips** ("FL-208 ✓", "torque ✓", "12 Nm ✓"), not a raw percentage. |
+
 ## 5. Tech stack
 - **Platform:** Atlassian Forge, runtime `nodejs22.x`
 - **Language:** TypeScript
