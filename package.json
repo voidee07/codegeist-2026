@@ -1,0 +1,8 @@
+{
+  "name": "change-ripple",
+  "version": "0.1.0",
+  "description": "Change Ripple: finds Confluence SOPs made stale by Jira engineering changes",
+  "main": "index.js",
+  "private": true,
+  "license": "MIT"
+}
