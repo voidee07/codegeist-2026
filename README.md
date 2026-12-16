@@ -23,6 +23,11 @@ Rovo agents (`rovo:agent` / `rovo:agentConnector` / `rovo:skill` / `rovo:action`
 ## Judging (20% each)
 Tech implementation · Design · Potential impact · Innovation · Presentation
 
+## Dev environment
+- Demo site: https://one-atlas-ffuo.atlassian.net (Jira + Confluence + JSM + Rovo, expires 2027-03-16)
+- App: `change-ripple`, installed from the `development` environment on Jira and Confluence
+- Requires Node ≥ 22.23 for Forge CLI 16
+
 ## Dev setup
 ```
 npm install -g @forge/cli
