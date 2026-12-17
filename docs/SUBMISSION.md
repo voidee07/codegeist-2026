@@ -6,11 +6,13 @@ Copy-paste text for Devpost, the video script, and the submit checklist.
 
 ## Submit checklist
 
-- [ ] **Track:** Specialized Industries (manufacturing). **Bonus:** Best Rovo Agent.
+- [ ] **Category:** Apps for Specialized Industries (manufacturing, pharma). **Bonus prize:** Best Agents – Rovo/Assignable agents (paste the bonus write-up below).
+- [ ] **App ID** (Developer Console): `ari:cloud:ecosystem::app/5e088915-cefe-43ce-93f9-3cfb33929917`
+- [ ] Keep production and the share link working until judging ends (**Feb 3 2027**); no breaking deploys after submitting.
 - [x] **Installation link:** https://developer.atlassian.com/console/install/5e088915-cefe-43ce-93f9-3cfb33929917?signature=AYABeG6aIikx%2BVvkgwUAnyPxH34AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBlTijy%2F3EwsWVvsLwzrNB%2FgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLNYRnQAbD%2B%2Fx%2B2dMgIBEIA7rjzYxLRwcmCJE6eFL3qOlHuNSqeLeC9viHhV8SBnfeZzc3c7yAdY4Lcce6N5VIQaVOAZtYNTdVojkDcAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH4hIOGsKIeHTp72TmTiJhzAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMseqT96KXPI7vAPq7AgEQgDt2pVJFTtwbwW%2FnyRLnlKnWERaTiYJLhDvYoqDEn16Y6AGQwiEzRJbIKUngTuCIDlgr8vljDljGm3ao%2BQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAc8G0CFmN%2FFvsXvdJeLigZkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAztFolamSoQEu3gWb4CARCAO3X3JSMnaMNMmfCsLy%2F4T0xlhsAYkkUa1KixJvKHXfontJsEWZSBJWMF26m0Q%2BZl9VqXpv2KXat4BOE6AgAAAAAMAAAQAAAAAAAAAAAAAAAAAAGV2CaugmkxOWibMc9O5c7%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLthELDen%2BSVoLTLh7vmmhP0pAMcDpSCAIo027dbAqA4IXEV%2Fn%2FUFX3z9O3CYZdn8tYcg0PAADoNvm1lHH5f6LfjJ0%3D&product=confluence&product=jira
 - [ ] **Video:** `codegeist-2026-video/change-ripple-demo.mp4` (4:12, 1280×720, voice-over) is built. Upload to YouTube as **Public** and paste the link.
 - [x] **Repo:** https://github.com/voidee07/codegeist-2026 (public)
-- [ ] **Screenshots:** panel (ECO-1), Confluence badge "Outdated by ECO-1", gate error, Rovo answer for ECO-8, home page.
+- [ ] **Screenshots** (from `codegeist-2026-video/frames/`): 11_panel_units, 16_badge_popup, 21_gate_closed_unfixed, 31_pharma_panel, 40_rovo_answer.
 - [x] Tested the install link on a **fresh** site (changeripple-judge, no Rovo): Load demo → ECO-1 panel → tasks → badge → owner skip → gate (no tasks / closed-but-unfixed / released) → pharma. Found and fixed one bug (owner skip at the gate, prod 2.2.0).
 - [ ] Deadline: **Dec 22 2026, 12:00 PM PT**.
 
@@ -19,6 +21,28 @@ Copy-paste text for Devpost, the video script, and the submit checklist.
 ## Devpost text
 
 **Tagline (short):** When an engineering change is approved, find every SOP that still says the old value, and hold the release until it's fixed.
+
+### How it meets the technology requirement
+
+Change Ripple is a Forge app (`manifest.yml`, Node 22 runtime, UI Kit) that integrates **Jira, Confluence and Rovo**:
+
+- **Jira:** `jira:issuePanel` (review panel on the change), `jira:workflowValidator` (release gate), `jira:globalPage` (home / demo loader), an `avi:jira:updated:issue` trigger (holds the gate when the change table is edited), Jira REST for revision tasks and links.
+- **Confluence:** `confluence:contentBylineItem` (the "Outdated by ECO-1" badge), live CQL search, page content, content properties (owner decisions).
+- **Rovo:** `rovo:agent` "Change Ripple" with four `rovo:action` modules.
+- Forge KVS for state. **Runs on Atlassian:** no remotes, no egress, no personal data stored.
+
+It fits the theme "build with context": it connects the decision in Jira (the approved change) to the knowledge in Confluence (the documents people actually follow), and holds the release until they agree.
+
+### Bonus: Best Agents – Rovo/Assignable agents
+
+The app ships a `rovo:agent` ("Change Ripple") with four `rovo:action` modules that call the same engine as the panel:
+
+- `analyze-change-impact`: "What does ECO-1 make stale?" returns the pages, the exact step or row, the current text, the suggested rewrite and the evidence.
+- `add-equipment-to-change`: "Add TP-02 to ECO-9 for force" edits the change table, after Rovo's confirmation card.
+- `create-revision-tasks`: one task per page, assigned to the page owner.
+- `load-demo-plant`: sets up a demo plant from chat.
+
+The agent never widens a change by itself: related equipment with the same old value is offered, and only added after the user confirms. Every answer carries evidence, so it can be checked instead of trusted.
 
 ### Inspiration
 
