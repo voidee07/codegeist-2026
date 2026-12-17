@@ -111,7 +111,7 @@ export async function saveReadiness(issueKey, analysis) {
   const pages = withDecisions(current, decisions);
   await kvs.set(
     `readiness:${issueKey}`,
-    readinessSnapshot({ readiness: readiness(pages, tasks), tasks, analyzedAt: current.analyzedAt }),
+    readinessSnapshot({ readiness: readiness(pages, tasks), tasks, analyzedAt: current.analyzedAt, facts: current.facts }),
   );
 }
 

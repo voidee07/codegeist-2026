@@ -7,9 +7,9 @@
  * and task statuses as the app. It never reads document content.
  */
 import { kvs } from '@forge/kvs';
-import { jiraAsApp } from '../atlassian/client.js';
+import { jiraAsApp, confluenceAsApp } from '../atlassian/client.js';
 import { factsFromEco } from '../core/facts.js';
-import { gateDecision } from '../core/gate.js';
+import { gateDecision, unfixedLines, unfixedMessage } from '../core/gate.js';
 import { logLine, logError } from '../core/log.js';
 
 export async function validateRelease({ issue }) {
@@ -24,7 +24,21 @@ export async function validateRelease({ issue }) {
     }
     const categories = snapshot?.taskKeys?.length ? await jiraAsApp.statusCategories(snapshot.taskKeys) : {};
     const decision = gateDecision(issueKey, snapshot, categories);
-    logLine('release-gate', { eco: issueKey, allowed: decision.result });
+    if (decision.result && snapshot?.taskPages?.length) {
+      // Every task is closed: check the pages really say the new value now.
+      const results = await Promise.all(
+        snapshot.taskPages.map(async (taskPage) => ({
+          taskPage,
+          lines: unfixedLines(await confluenceAsApp.getPage(taskPage.pageId), snapshot.facts || [], taskPage),
+        })),
+      );
+      const unfixed = results.filter((r) => r.lines.length);
+      if (unfixed.length) {
+        logLine('release-gate', { eco: issueKey, allowed: false, unfixed: unfixed.map((r) => r.taskPage.taskKey) });
+        return { result: false, errorMessage: unfixedMessage(unfixed) };
+      }
+    }
+    logLine('release-gate', { eco: issueKey, allowed: decision.result, verified: snapshot?.taskPages?.length || undefined });
     return decision;
   } catch (error) {
     logError('release-gate', error, { eco: issueKey });

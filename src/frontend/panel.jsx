@@ -214,9 +214,18 @@ function Readiness({ readiness }) {
   if (readiness.tasksMissing) parts.push(`${readiness.tasksMissing} page(s) have no revision task yet`);
   const open = readiness.tasksCreated - readiness.tasksDone;
   if (open) parts.push(`${open} revision task(s) still open`);
+  const unfixed = readiness.unfixed || [];
   return (
     <SectionMessage appearance="warning" title="Not ready to release">
-      <Text>{parts.join(' · ')}</Text>
+      <Stack space="space.100">
+        {parts.length > 0 && <Text>{parts.join(' · ')}</Text>}
+        {unfixed.map((u) => (
+          <Text key={u.taskKey}>
+            <Strong>{`${u.taskKey} is closed, but “${u.title}” still says:`}</Strong>
+            {` “${u.line}”${u.more ? ` (+${u.more} more)` : ''}`}
+          </Text>
+        ))}
+      </Stack>
     </SectionMessage>
   );
 }

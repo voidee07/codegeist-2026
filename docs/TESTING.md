@@ -84,7 +84,8 @@ forge logs -e development --since 15m
 | 9 | Click **Create revision tasks** (or ask the agent) | 3 tasks (SOP-017, WI, handover), assigned to the page owner and linked to ECO-1 | `[revision-tasks] created=…` |
 | 10 | In SOP-017 change "12 Nm" to "14 Nm" and publish | Badge **Up to date with changes** | — |
 | 11 | *Optional gate:* add the **Change Ripple release gate** validator to the ECO workflow's transition to Done, then try to move ECO-1 to Done | Blocked: "revision task(s) still open: ECO-…" | `[release-gate] allowed=false` |
-| 12 | Close the 3 tasks, then move ECO-1 again | Allowed | `[release-gate] allowed=true` |
+| 12 | Close the tasks **without editing the pages**, then move ECO-1 again | Blocked: "ECO-4 is closed, but “WI-Line2 …” still says: …" (the panel shows the same) | `[release-gate] allowed=false unfixed=ECO-4` |
+| 12b | Update the pages to the new value, then move ECO-1 again | Allowed | `[release-gate] allowed=true verified=3` |
 | 13 | Edit ECO-1's description (any change), then try Done again | Blocked: "edited after the last analysis". Re-analyse in the panel, and it's allowed again. | `[change-edited]` |
 | 14 | Agent: *"Yes, add FL-305 to ECO-1"* | Confirmation card; the change table gains an FL-305 row. A re-analysis shows the WI FL-305 row stale. | `[add-equipment] added=FL-305` |
 | 15 | Agent: *"Load the pharma tablet-plant demo"*, wait a minute, then *"What does ECO-<n> make stale?"* for the TP-01 change | Press SOP steps and the press matrix are stale; TP-02 is suggested for force and speed | `[load-demo-plant] profiles=pharma` |

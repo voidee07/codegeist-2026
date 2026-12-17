@@ -64,6 +64,18 @@ export function readiness(pages, tasks = {}, doneKeys = new Set()) {
     // Only tasks of pages that still need updating count; a page whose
     // findings were all skipped later no longer holds the release.
     taskKeys: withTask.map((id) => tasks[id].key),
+    // What the gate re-checks on each page once its task is closed.
+    taskPages: withTask.map((id) => {
+      const page = pages.find((p) => p.pageId === id);
+      const lines = page.findings.filter((f) => f.actionable);
+      return {
+        pageId: id,
+        title: page.title,
+        taskKey: tasks[id].key,
+        included: lines.filter((f) => f.decision === 'include').map((f) => f.text),
+        skipped: lines.filter((f) => f.decision === 'skip').map((f) => f.text),
+      };
+    }),
     pending,
     pagesToUpdate: includedPages.length,
     tasksCreated: withTask.length,

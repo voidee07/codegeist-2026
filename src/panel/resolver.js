@@ -13,7 +13,8 @@
 // survive ESM bundling ("Resolver is not a constructor" at startup).
 import { makeResolver } from '@forge/resolver';
 import { kvs } from '@forge/kvs';
-import { jira } from '../atlassian/client.js';
+import { jira, confluence } from '../atlassian/client.js';
+import { unfixedLines } from '../core/gate.js';
 import { evidenceChips, dedupeSiblings } from '../actions/analyze.js';
 import { pageStatus } from '../core/staleness.js';
 import { withDecisions, readiness, SKIP_REASONS } from '../core/review.js';
@@ -44,6 +45,19 @@ async function buildView(issueKey, { refresh = false } = {}) {
 
   const pages = withDecisions(analysis, decisions);
   const ready = readiness(pages, tasks, doneKeys);
+  // Same check as the release gate: a closed task whose page still says the
+  // old value does not count as done.
+  const closed = ready.taskPages.filter((t) => doneKeys.has(t.taskKey));
+  ready.unfixed = (
+    await Promise.all(
+      closed.map(async (t) => {
+        const page = await confluence.getPage(t.pageId).catch(() => null);
+        const lines = unfixedLines(page, analysis.facts, t);
+        return lines.length ? { taskKey: t.taskKey, title: t.title, line: lines[0], more: lines.length - 1 } : null;
+      }),
+    )
+  ).filter(Boolean);
+  if (ready.unfixed.length) ready.ready = false;
   // Analyses cached before the release gate existed have no snapshot yet.
   if (!(await kvs.get(`readiness:${issueKey}`))) await saveReadiness(issueKey, analysis);
 

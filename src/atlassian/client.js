@@ -190,6 +190,16 @@ export const jira = {
 // ------------------------------------------------- Jira as the app (no user)
 
 /** For the workflow validator, which runs without a user session. */
+export const confluenceAsApp = {
+  /** Page body as the app (the release gate runs without a user). */
+  async getPage(pageId) {
+    const page = await call('confluence', 'GET', route`/wiki/api/v2/pages/${pageId}?body-format=atlas_doc_format`, undefined, 'app');
+    if (!page) return null;
+    const raw = page.body?.atlas_doc_format?.value;
+    return { id: page.id, title: page.title, adf: raw ? JSON.parse(raw) : { type: 'doc', content: [] } };
+  },
+};
+
 export const jiraAsApp = {
   getIssue(key) {
     return call('jira', 'GET', route`/rest/api/3/issue/${key}?fields=summary,description,labels`, undefined, 'app');
