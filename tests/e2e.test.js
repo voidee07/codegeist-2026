@@ -205,6 +205,18 @@ describe('e2e: assembly plant, ECO-1 torque change', () => {
     expect(r.errorMessage).not.toContain(SOP017); // fixed in step 14
   });
 
+  it('15b2. a page owner\'s "not needed" counts at the gate even if nobody opens the panel', async () => {
+    const pageId = env.site.page(TOOLCARD).id;
+    env.site.as('marco');
+    await app.bylineHandler.setOwnerSkip({ payload: { ecoKey: 'ECO-1', reason: 'different-equipment' }, context: bylineCtx(pageId) });
+    const r = await gate('ECO-1');
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).not.toContain(TOOLCARD);
+    expect(r.errorMessage).toContain('Shift handover notes Line 2');
+    await app.bylineHandler.setOwnerSkip({ payload: { ecoKey: 'ECO-1', reason: null }, context: bylineCtx(pageId) });
+    env.site.as('priya');
+  });
+
   it('15c. once the pages really say the new value, the change can be released', async () => {
     env.site.editPageText(HANDOVER, 'torque to 12 Nm', 'torque to 14 Nm');
     env.site.editPageText(TOOLCARD, '8.85 ft-lb', '10.33 ft-lb');

@@ -27,7 +27,9 @@ export function readinessSnapshot({ status = 'ok', readiness, tasks = {}, analyz
  * lines that still state the old value and that nobody skipped: lines that
  * were marked for update and are unchanged, or stale lines not skipped.
  */
-export function unfixedLines(page, facts, taskPage) {
+export function unfixedLines(page, facts, taskPage, ownerSkip = null) {
+  // The page owner said in Confluence that this change does not apply.
+  if (ownerSkip && !ownerSkip.undone) return [];
   if (!page) return [`(page ${taskPage.title} could not be read)`];
   const { findings } = analyzePage(page, facts);
   const skipped = new Set(taskPage.skipped || []);

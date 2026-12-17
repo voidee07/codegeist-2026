@@ -11,6 +11,7 @@ import { jiraAsApp, confluenceAsApp } from '../atlassian/client.js';
 import { factsFromEco } from '../core/facts.js';
 import { gateDecision, unfixedLines, unfixedMessage } from '../core/gate.js';
 import { logLine, logError } from '../core/log.js';
+import { PAGE_PROPERTY } from '../review/service.js';
 
 export async function validateRelease({ issue }) {
   const issueKey = issue?.key;
@@ -27,10 +28,13 @@ export async function validateRelease({ issue }) {
     if (decision.result && snapshot?.taskPages?.length) {
       // Every task is closed: check the pages really say the new value now.
       const results = await Promise.all(
-        snapshot.taskPages.map(async (taskPage) => ({
-          taskPage,
-          lines: unfixedLines(await confluenceAsApp.getPage(taskPage.pageId), snapshot.facts || [], taskPage),
-        })),
+        snapshot.taskPages.map(async (taskPage) => {
+          const [page, marker] = await Promise.all([
+            confluenceAsApp.getPage(taskPage.pageId),
+            confluenceAsApp.getPagePropertyValue(taskPage.pageId, PAGE_PROPERTY).catch(() => null),
+          ]);
+          return { taskPage, lines: unfixedLines(page, snapshot.facts || [], taskPage, marker?.ecos?.[issueKey]?.skipped) };
+        }),
       );
       const unfixed = results.filter((r) => r.lines.length);
       if (unfixed.length) {

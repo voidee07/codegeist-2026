@@ -60,3 +60,19 @@ describe('closed tasks are verified against the page', async () => {
     expect(msg).toBe('Change Ripple: ECO-9 is closed, but "SOP" still says: "a" (+1 more). Update the page, or skip that line in the Change Ripple panel.');
   });
 });
+
+describe('page owner said not needed', async () => {
+  const { unfixedLines } = await import('../src/core/gate.js');
+  const { doc, paragraph } = await import('../src/core/adf.js');
+  const facts = [{ entity: 'FL-208', parameter: 'torque', from: { number: 12, unit: 'nm', raw: '12 Nm' }, to: { number: 14, unit: 'nm', raw: '14 Nm' }, groups: [] }];
+  const page = { id: 'p', title: 'Card', adf: doc(paragraph('Torque FL-208 bolts to 12 Nm.')) };
+  const taskPage = { pageId: 'p', title: 'Card', taskKey: 'ECO-3', included: ['Torque FL-208 bolts to 12 Nm.'], skipped: [] };
+
+  it('does not hold the release for a page its owner dismissed', () => {
+    expect(unfixedLines(page, facts, taskPage, { reason: 'different-equipment', source: 'page-owner' })).toEqual([]);
+  });
+
+  it('holds it again once the owner undoes the dismissal', () => {
+    expect(unfixedLines(page, facts, taskPage, { undone: true, source: 'page-owner' })).toHaveLength(1);
+  });
+});

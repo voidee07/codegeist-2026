@@ -198,6 +198,12 @@ export const confluenceAsApp = {
     const raw = page.body?.atlas_doc_format?.value;
     return { id: page.id, title: page.title, adf: raw ? JSON.parse(raw) : { type: 'doc', content: [] } };
   },
+
+  /** A content property's value as the app, or null. */
+  async getPagePropertyValue(pageId, key) {
+    const result = await call('confluence', 'GET', route`/wiki/api/v2/pages/${pageId}/properties?key=${key}`, undefined, 'app');
+    return result?.results?.[0]?.value ?? null;
+  },
 };
 
 export const jiraAsApp = {

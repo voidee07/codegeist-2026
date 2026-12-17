@@ -84,7 +84,7 @@ const App = () => {
         </Heading>
         <Text>
           Project settings → Workflows → edit the ECO workflow → transition to Done → Validators → add "Change Ripple
-          release gate". The change cannot be released while revision tasks are open.
+          release gate". The change cannot be released until its revision tasks are closed and the pages state the new value.
         </Text>
       </Stack>
     </Stack>
