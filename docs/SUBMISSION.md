@@ -12,9 +12,49 @@ Copy-paste text for Devpost, the video script, and the submit checklist.
 - [x] **Installation link:** https://developer.atlassian.com/console/install/5e088915-cefe-43ce-93f9-3cfb33929917?signature=AYABeG6aIikx%2BVvkgwUAnyPxH34AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBlTijy%2F3EwsWVvsLwzrNB%2FgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLNYRnQAbD%2B%2Fx%2B2dMgIBEIA7rjzYxLRwcmCJE6eFL3qOlHuNSqeLeC9viHhV8SBnfeZzc3c7yAdY4Lcce6N5VIQaVOAZtYNTdVojkDcAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH4hIOGsKIeHTp72TmTiJhzAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMseqT96KXPI7vAPq7AgEQgDt2pVJFTtwbwW%2FnyRLnlKnWERaTiYJLhDvYoqDEn16Y6AGQwiEzRJbIKUngTuCIDlgr8vljDljGm3ao%2BQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAc8G0CFmN%2FFvsXvdJeLigZkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAztFolamSoQEu3gWb4CARCAO3X3JSMnaMNMmfCsLy%2F4T0xlhsAYkkUa1KixJvKHXfontJsEWZSBJWMF26m0Q%2BZl9VqXpv2KXat4BOE6AgAAAAAMAAAQAAAAAAAAAAAAAAAAAAGV2CaugmkxOWibMc9O5c7%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLthELDen%2BSVoLTLh7vmmhP0pAMcDpSCAIo027dbAqA4IXEV%2Fn%2FUFX3z9O3CYZdn8tYcg0PAADoNvm1lHH5f6LfjJ0%3D&product=confluence&product=jira
 - [ ] **Video:** `codegeist-2026-video/change-ripple-demo.mp4` (4:12, 1280×720, voice-over) is built. Upload to YouTube as **Public** and paste the link.
 - [x] **Repo:** https://github.com/voidee07/codegeist-2026 (public)
-- [ ] **Screenshots** (from `codegeist-2026-video/frames/`): 11_panel_units, 16_badge_popup, 21_gate_closed_unfixed, 31_pharma_panel, 40_rovo_answer.
+- [ ] **Gallery images:** upload the 8 captioned images in `codegeist-2026-video/gallery/` (3:2, in order 1→8; 1 is the thumbnail).
 - [x] Tested the install link on a **fresh** site (changeripple-judge, no Rovo): Load demo → ECO-1 panel → tasks → badge → owner skip → gate (no tasks / closed-but-unfixed / released) → pharma. Found and fixed one bug (owner skip at the gate, prod 2.2.0).
 - [ ] Deadline: **Dec 22 2026, 12:00 PM PT**.
+
+---
+
+## Devpost form, field by field
+
+| Devpost field | What to enter |
+|---|---|
+| Project name | Change Ripple |
+| Elevator pitch / tagline | When an engineering change is approved, find every SOP that still says the old value, and hold the release until it's fixed. |
+| Project story ("About the project") | Paste *Inspiration* through *What's next* below (Devpost has its own headings for these if it shows separate boxes). |
+| Built with (tags) | atlassian-forge, rovo, jira, confluence, ui-kit, forge-kvs, node.js, javascript, react, vitest |
+| "Try it out" links | Repo: https://github.com/voidee07/codegeist-2026 · Installation link (below) |
+| Image gallery | `codegeist-2026-video/gallery/1_…jpg` to `8_…jpg` |
+| Video demo link | YouTube URL (Public) |
+| Category | **Apps for Specialized Industries** |
+| Bonus prizes | **Best Agents – Rovo/Assignable agents** only |
+| Installation link | The full link in the checklist above |
+| Testing instructions | Paste *Testing instructions for judges* below |
+| Technology requirement / explanation | Paste *How it meets the technology requirement* below |
+| Bonus prize write-up | Paste *Bonus: Best Agents* below |
+| App ID (if asked) | `5e088915-cefe-43ce-93f9-3cfb33929917` (full: `ari:cloud:ecosystem::app/5e088915-cefe-43ce-93f9-3cfb33929917`) |
+| Marketplace listing / MCP / Teamwork Graph | Leave empty: not entered |
+
+---
+
+## Testing instructions for judges
+
+**Needs:** an Atlassian Cloud site with **Jira and Confluence** (a free developer site works) and site-admin rights. **Rovo** is only needed to try the agent; everything else works without it. About 10 minutes.
+
+1. **Install.** Open the installation link, pick your site, and install for **Jira and Confluence**.
+2. **Load the demo.** In Jira: **Apps → Change Ripple → Load: Assembly line**. It creates a Confluence space of SOPs and a Jira project **ECO** with example changes. Wait about a minute for Confluence search to index the new pages.
+3. **Turn on the release gate.** On the same page click **Set up release gate** (adds the validator to the ECO workflow's transition into *Done*). The button then reads *Release gate is on*.
+4. **Review a change.** Open **ECO-1** (FL-208 bolt torque 12 → 14 Nm). Open the **Change Ripple** panel (app icon under the summary). It lists 5 pages to update, with the exact step or table row, including the US tool card written in ft-lb, and FL-305 as related equipment. Skip the shift handover log with a reason; leave the rest included.
+5. **Create revision tasks.** Click **Create revision tasks**: one task per page, linked to ECO-1.
+6. **Confluence badge.** Open **SOP-017** in the new space: the byline shows **Outdated by ECO-1**; click it to see the stale step. On another page, the owner can click **Not needed for this page**; Jira shows it as a skip.
+7. **Release gate.** Move ECO-1 towards *Done*: blocked while tasks are open. Close the tasks **without** editing the pages: still blocked ("ECO-x is closed, but … still says 12 Nm"). Edit those pages from 12 to 14 Nm and move ECO-1 to *Done*: allowed. The SOP-017 badge now reads *Up to date*.
+8. **Not hardcoded.** Back on the home page: **Load: Pharma tablet plant**, then open its ECO changes (drying temperature °C, press force kN, turret speed rpm).
+9. **Rovo (if your site has it).** In Rovo chat pick the **Change Ripple** agent and ask *"What does ECO-1 make stale?"*, then *"Add FL-305 to ECO-1"* (confirm the card).
+
+**Troubleshooting:** if the panel finds nothing right after loading, wait a minute (search indexing) and click *Re-analyse*. *Refresh pages* on the home page restores the demo pages to their original text. Questions: https://github.com/voidee07/codegeist-2026/issues
 
 ---
 
@@ -66,7 +106,7 @@ It is not hardcoded to one plant: two demo plants ship with it (assembly line: t
 - **Matching is rules, not guesses.** No index or vector DB: at analysis time we run targeted Confluence (CQL) searches for the equipment tag and its aliases, split each page into steps, table rows and bullets, and score each line on evidence: equipment tag in any spelling (FL-208, FL 208, fl208) or a register alias ("Flange 208"); the parameter or a synonym; the old value **with unit conversion** (12 Nm = 8.85 ft·lb, 60 °C = 140 °F, bar/psi, kN, in·lb, decimal commas). Look-alikes (FL-208A) don't match.
 - **Buckets:** Outdated (all signals in one line), Check (ranges like "between 10 and 14 Nm", history lines, equipment only implied by "all Line 2"), Mention, Up to date (including change-log lines "changed from 12 to 14").
 - Every Atlassian call runs **as the user**, so nobody sees a page they couldn't open. Only the validator runs as the app.
-- 141 automated tests, including an end-to-end journey against an in-memory Jira + Confluence and 19 cases across oil & gas, food, aerospace, chemical, automotive and pharma.
+- 144 automated tests, including an end-to-end journey against an in-memory Jira + Confluence and 19 cases across oil & gas, food, aerospace, chemical, automotive and pharma.
 - Analysis of a change takes about 3.5 s; the badge check under 1 s; the gate's page verification 1.3–1.9 s (logged per phase).
 
 ### Challenges we ran into
@@ -108,4 +148,4 @@ Record on the fresh site after **Load demo plant**. Keep the browser at 1280×80
 | 1:50–2:30 | SOP-017 in Confluence: badge "Outdated by ECO-1"; open popup; then the tool card owner clicks "Not needed" | "On the page, the owner sees it right in the byline. And the owner can push back, 'different equipment', which shows up in Jira as a skip." Edit 12 → 14 Nm, reload: badge "Up to date". |
 | 2:30–3:20 | Move ECO-1 to Done → blocked; close a task without editing → blocked "ECO-x is closed, but … still says 12 Nm"; fix the page → Done | "The release gate. Tasks open: blocked. Now the trick: I close a task without fixing the page. Still blocked, because the gate re-reads the document. Fix it, and the change is released." |
 | 3:20–3:50 | Home page → Load pharma; Rovo on ECO-8 | "Not hardcoded: a pharma tablet press, force in kN and turret speed in rpm, both found. 'Add TP-02 for force' updates the change table after confirmation." |
-| 3:50–4:15 | README architecture / test count | "Rules, not guesses: live Confluence search, evidence scoring, unit conversion, 141 tests across six industries. Runs on Atlassian, no data leaves your site. Change Ripple: the change knows what it makes stale." |
+| 3:50–4:15 | README architecture / test count | "Rules, not guesses: live Confluence search, evidence scoring, unit conversion, 144 tests across six industries. Runs on Atlassian, no data leaves your site. Change Ripple: the change knows what it makes stale." |
