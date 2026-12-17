@@ -60,7 +60,7 @@ Issue-updated trigger ──┘        │                ├─ targeted CQL se
 
 ```
 npm install
-npm test                 # 127 tests: 22-step end-to-end + industry cases (vitest)
+npm test                 # 141 tests: end-to-end journey + industry cases (vitest)
 forge lint
 forge deploy -e development
 forge install --upgrade  # after scope changes
