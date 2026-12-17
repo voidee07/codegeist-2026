@@ -121,7 +121,6 @@ handlers.setDecision = async ({ payload, context }) => {
     decisions[findingId] = {
       decision,
       reason: decision === 'skip' ? reason : null,
-      by: context.accountId,
       at: new Date().toISOString(),
     };
   } else {

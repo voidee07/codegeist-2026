@@ -1,0 +1,87 @@
+# Codegeist 2026 submission: Change Ripple
+
+Copy-paste text for Devpost, the video script, and the submit checklist.
+
+---
+
+## Submit checklist
+
+- [ ] **Track:** Specialized Industries (manufacturing). **Bonus:** Best Rovo Agent.
+- [ ] **Installation link:** production share link from the developer console (Distribution). Paste it in the Devpost "installation link" field and in the README.
+- [ ] **Video:** under 5 minutes, **public** on YouTube (not unlisted/private). Paste the link.
+- [ ] **Repo:** https://github.com/voidee07/codegeist-2026 (currently **private**: make it public before submitting if the rules ask for source access)
+- [ ] **Screenshots:** panel (ECO-1), Confluence badge "Outdated by ECO-1", gate error, Rovo answer for ECO-8, home page.
+- [ ] Tested the install link on a **fresh** site: Load demo → ECO-1 panel → badge → gate.
+- [ ] Deadline: **Dec 22 2026, 12:00 PM PT**.
+
+---
+
+## Devpost text
+
+**Tagline (short):** When an engineering change is approved, find every SOP that still says the old value, and hold the release until it's fixed.
+
+### Inspiration
+
+On a plant floor, the Jira ticket is not what people follow; the SOP is. A change such as "FL-208 bolt torque 12 → 14 Nm" gets approved, and the torque table, the work instruction, the PM checklist and last week's shift handover still say 12 Nm. Finding them is a manual search, and every one that is missed is a defect, an audit finding, or in regulated plants (pharma, food, aerospace) a deviation. We wanted the change itself to know what it makes stale.
+
+### What it does
+
+Change Ripple reads the change table of an engineering change (ECO) in Jira and finds every Confluence page that still states the old value, down to the exact **step or table row**.
+
+- **Rovo agent "Change Ripple":** ask *"What does ECO-1 make stale?"*. It lists each page, the step or row, the current text, a suggested rewrite and why it matched. It spots **related equipment** with the same old value (FL-305) and asks before adding it to the change, so scope never widens silently. It can also create revision tasks and load a demo plant.
+- **Jira panel:** each page with its lines; **Include** or **Skip** (with a reason, e.g. "Historical record"); **Create revision tasks**, one per page, assigned to the page owner and linked to the change; a release-readiness banner.
+- **Confluence badge:** "Outdated by ECO-1" in the page byline, re-checked live, so it clears the moment the page is fixed. The page owner can say "Not needed for this page", which syncs back to Jira as a Skip.
+- **Release gate:** a workflow validator on the release transition. It blocks while lines are undecided or tasks are open, and when the tasks are closed it **re-reads the pages**: *"ECO-9 is closed, but SOP-031 still says: V-201 … 40"*. A closed task is not proof; the document is.
+- **Edit trigger:** editing the change table after analysis holds the gate until it is re-analysed.
+
+It is not hardcoded to one plant: two demo plants ship with it (assembly line: torque and valve openings; pharma tablet plant: drying temperature, press force and speed), and any change table with item / parameter / from / to works.
+
+### How we built it
+
+- **Forge** (Node 22, UI Kit): `rovo:agent` with 4 actions, `jira:issuePanel`, `jira:workflowValidator`, `jira:globalPage`, `confluence:contentBylineItem`, an issue-updated trigger, Forge KVS. Runs on Atlassian: no remotes, no egress, no external keys.
+- **Matching is rules, not guesses.** No index or vector DB: at analysis time we run targeted Confluence (CQL) searches for the equipment tag and its aliases, split each page into steps, table rows and bullets, and score each line on evidence: equipment tag in any spelling (FL-208, FL 208, fl208) or a register alias ("Flange 208"); the parameter or a synonym; the old value **with unit conversion** (12 Nm = 8.85 ft·lb, 60 °C = 140 °F, bar/psi, kN, in·lb, decimal commas). Look-alikes (FL-208A) don't match.
+- **Buckets:** Outdated (all signals in one line), Check (ranges like "between 10 and 14 Nm", history lines, equipment only implied by "all Line 2"), Mention, Up to date (including change-log lines "changed from 12 to 14").
+- Every Atlassian call runs **as the user**, so nobody sees a page they couldn't open. Only the validator runs as the app.
+- 138 automated tests, including an end-to-end journey against an in-memory Jira + Confluence and 19 cases across oil & gas, food, aerospace, chemical, automotive and pharma.
+- Analysis of a change takes about 3.5 s; the badge check under 1 s; the gate's page verification 1.3–1.9 s (logged per phase).
+
+### Challenges we ran into
+
+- **Precision over recall.** "12 Nm" appears everywhere. Requiring equipment + parameter + old value in the same step or row, and sending partial matches to "Check" instead of "Outdated", kept false positives down without missing real ones.
+- **Units and formats in the wild:** ft-lb vs Nm, °F vs °C, "12,5 bar", squashed tags, ranges, tables with a unit column.
+- **Closing the loop.** Tasks can be closed without anyone touching the page, so the gate verifies the documents themselves.
+- **Same workflow for tasks and changes:** revision tasks live in the ECO project, so the gate had to recognise them and let them through.
+
+### Accomplishments that we're proud of
+
+- The gate blocks on the **document**, not the ticket.
+- The page owner's "not needed" in Confluence and the engineer's Skip in Jira are one decision, synced both ways.
+- Explainable findings: every line says why it matched.
+
+### What we learned
+
+Deterministic rules with clear evidence beat a black box when a wrong answer reaches the shop floor. And Forge's modules (agent, panel, validator, byline) fit together into one workflow across Jira and Confluence.
+
+### What's next
+
+Word/PDF attachments, Jira Service Management change requests, an approval sign-off record for audits (21 CFR Part 11 style), and an optional LLM second opinion for "Check" lines (already built, off by default).
+
+### Built with
+
+Atlassian Forge, Rovo agents, Jira, Confluence, UI Kit, Forge KVS, Node.js, Vitest.
+
+---
+
+## Video script (about 4 min)
+
+Record on the fresh site after **Load demo plant**. Keep the browser at 1280×800, zoom 110%.
+
+| Time | Screen | Say |
+|---|---|---|
+| 0:00–0:25 | ECO-1 in Jira, then SOP-017 in Confluence showing 12 Nm | "This change raises FL-208 bolt torque from 12 to 14 Nm. It's approved. But the shop floor follows Confluence, and these pages still say 12. Which ones? Today someone searches by hand." |
+| 0:25–1:05 | Rovo chat → Change Ripple agent: "What does ECO-1 make stale?" | "Change Ripple reads the change table and finds every page that still states the old value, down to the step or row, with a suggested rewrite and why it matched: tag, parameter, old value. Even 8.85 ft-lb on the US tool card, that's 12 Nm converted. It also found FL-305 with the same old value, and asks instead of guessing." Answer "Yes, add FL-305". |
+| 1:05–1:50 | ECO-1 panel | "In the work item, each page with its lines. Include, or Skip with a reason: this shift log is a historical record. Then one click: a revision task per page, assigned to the page owner, linked to the change." |
+| 1:50–2:30 | SOP-017 in Confluence: badge "Outdated by ECO-1"; open popup; then the tool card owner clicks "Not needed" | "On the page, the owner sees it right in the byline. And the owner can push back, 'different equipment', which shows up in Jira as a skip." Edit 12 → 14 Nm, reload: badge "Up to date". |
+| 2:30–3:20 | Move ECO-1 to Done → blocked; close a task without editing → blocked "ECO-x is closed, but … still says 12 Nm"; fix the page → Done | "The release gate. Tasks open: blocked. Now the trick: I close a task without fixing the page. Still blocked, because the gate re-reads the document. Fix it, and the change is released." |
+| 3:20–3:50 | Home page → Load pharma; Rovo on ECO-8 | "Not hardcoded: a pharma tablet press, force in kN and turret speed in rpm, both found. 'Add TP-02 for force' updates the change table after confirmation." |
+| 3:50–4:15 | README architecture / test count | "Rules, not guesses: live Confluence search, evidence scoring, unit conversion, 138 tests across six industries. Runs on Atlassian, no data leaves your site. Change Ripple: the change knows what it makes stale." |

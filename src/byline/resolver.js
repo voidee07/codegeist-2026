@@ -68,15 +68,15 @@ export async function bylineProperties(payload) {
  * it). Stored on the page's own content property, so it needs permission to
  * edit the page; the Jira side imports it as a Skip on the next view.
  */
-export async function setOwnerSkip(pageId, ecoKey, reason, accountId) {
+export async function setOwnerSkip(pageId, ecoKey, reason) {
   const property = await confluence.getPageProperty(pageId, PAGE_PROPERTY);
   const ecos = { ...(property?.value?.ecos || {}) };
   if (!ecos[ecoKey]) return { error: `${ecoKey} is not recorded on this page.` };
   if (reason) {
     if (!SKIP_REASONS.some((r) => r.value === reason)) return { error: 'Pick a reason.' };
-    ecos[ecoKey] = { ...ecos[ecoKey], skipped: { reason, source: 'page-owner', by: accountId, at: new Date().toISOString() } };
+    ecos[ecoKey] = { ...ecos[ecoKey], skipped: { reason, source: 'page-owner', at: new Date().toISOString() } };
   } else {
-    ecos[ecoKey] = { ...ecos[ecoKey], skipped: { source: 'page-owner', undone: true, by: accountId, at: new Date().toISOString() } };
+    ecos[ecoKey] = { ...ecos[ecoKey], skipped: { source: 'page-owner', undone: true, at: new Date().toISOString() } };
   }
   await confluence.setPageProperty(pageId, PAGE_PROPERTY, { ecos });
   logLine('owner-skip', { eco: ecoKey, page: pageId, reason: reason || 'undo' });
@@ -87,7 +87,7 @@ export const bylineHandler = makeResolver({
   setOwnerSkip: async ({ payload, context }) => {
     const pageId = context?.extension?.content?.id;
     try {
-      return await setOwnerSkip(pageId, String(payload?.ecoKey || ''), payload?.reason || null, context?.accountId);
+      return await setOwnerSkip(pageId, String(payload?.ecoKey || ''), payload?.reason || null);
     } catch (error) {
       logError('owner-skip', error);
       return { changes: [], error: error.message };
