@@ -16,7 +16,7 @@ A plant raises an engineering change (ECO) such as "FL-208 bolt torque 12 → 14
 | **Jira panel** on the change | Findings per page with evidence chips and **Include / Skip** (with a reason), a release-readiness banner, and **Create revision tasks**: one task per page, assigned to the page owner and linked to the change. |
 | **Workflow gate** (validator) | Blocks the release (*Done*, or any transition you add it to) while findings are undecided, pages lack a task, or tasks are still open. When every task is closed it **re-reads the pages**: a closed task whose page still says the old value is not enough (*"ECO-9 is closed, but SOP-031 still says: V-201 … 40"*). |
 | **Confluence badge** (byline) | "Outdated by ECO-1" on affected pages, re-checked live, so it clears as soon as the page is fixed. The page owner can mark it "not needed" with a reason, which syncs back to Jira as a Skip. |
-| **Jira home page** (Apps → Change Ripple) | Load or refresh a demo plant without Rovo, and links to the demo changes. |
+| **Jira home page** (Apps → Change Ripple) | Load or refresh a demo plant without Rovo, turn on the release gate in one click, and links to the demo changes. |
 
 ### How it decides
 
@@ -36,7 +36,7 @@ There's no paid key and no data leaves Atlassian. An optional Forge LLM second o
 3. **Ask the agent** *"What does ECO-1 make stale?"*. When it asks about FL-305, answer **"Yes, add FL-305"** or **"No"**.
 4. **Open ECO-1 in Jira** and click the **Change Ripple** app icon to add the panel. Include or skip the findings, then click **Create revision tasks**.
 5. **Open a flagged page** in Confluence (e.g. *SOP-017 Flange assembly*). The byline shows **Outdated by ECO-1**. Change 12 Nm to 14 Nm and reload: the badge clears. A page owner can also click the badge → **Not needed for this page** with a reason. Jira picks this up as a Skip, and the page no longer holds the release.
-6. **Optional, the release gate.** Jira settings → Work items → Workflows → edit the ECO project's workflow → add the **Change Ripple release gate** validator to the transition into *Done* (or *Implemented*). Moving ECO-1 there is then blocked until every revision task is closed **and** every page really states the new value.
+6. **Turn on the release gate (one click).** On **Apps → Change Ripple**, click **Set up release gate** (needs a Jira admin, which the person installing the app is). It adds the validator to the ECO workflow's step into *Done*. Then move ECO-1 to *Done*: it is blocked while pages lack a task, blocked again if a task is closed but its page still says 12 Nm, and allowed once every page states 14 Nm. To add it by hand instead: Jira settings → Work items → Workflows → ECO workflow → transition into *Done* → Validators → **Change Ripple release gate**.
 
 To refresh demo pages after an update, say *"Refresh the assembly demo plant"*.
 

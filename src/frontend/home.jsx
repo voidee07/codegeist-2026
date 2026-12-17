@@ -9,6 +9,7 @@ const App = () => {
   const [home, setHome] = useState(null);
   const [busy, setBusy] = useState(null);
   const [result, setResult] = useState(null);
+  const [gateResult, setGateResult] = useState(null);
 
   const refreshHome = () => invoke('getHome', {}).then(setHome);
   useEffect(() => {
@@ -21,6 +22,19 @@ const App = () => {
     try {
       setResult(await invoke('loadDemo', { profile, refresh }));
       await refreshHome();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setupGate = async () => {
+    setBusy('gate');
+    setGateResult(null);
+    try {
+      setGateResult(await invoke('setupGate', {}));
+      await refreshHome();
+    } catch (e) {
+      setGateResult({ ok: false, message: 'Only a Jira admin can change workflows.' });
     } finally {
       setBusy(null);
     }
@@ -80,12 +94,28 @@ const App = () => {
 
       <Stack space="space.100">
         <Heading as="h3" size="small">
-          3. Optional: release gate
+          3. Turn on the release gate
         </Heading>
         <Text>
-          Project settings → Workflows → edit the ECO workflow → transition to Done → Validators → add "Change Ripple
-          release gate". The change cannot be released until its revision tasks are closed and the pages state the new value.
+          Adds the Change Ripple validator to the ECO workflow's step into Done. A change then cannot be released until
+          every finding is decided, every revision task is closed, and the pages really state the new value.
         </Text>
+        <Inline space="space.100" alignBlock="center">
+          <Button
+            appearance={home.gate?.installed ? 'default' : 'primary'}
+            isDisabled={Boolean(busy) || home.changes.length === 0}
+            onClick={setupGate}
+          >
+            {home.gate?.installed ? 'Release gate is on' : 'Set up release gate'}
+          </Button>
+          {busy === 'gate' && <Spinner size="small" label="Working" />}
+        </Inline>
+        {gateResult && (
+          <SectionMessage appearance={gateResult.ok ? 'success' : 'warning'}>
+            <Text>{gateResult.message}</Text>
+          </SectionMessage>
+        )}
+        {!gateResult && home.gate?.reason && home.changes.length > 0 && <Text>{home.gate.reason}</Text>}
       </Stack>
     </Stack>
   );

@@ -26,7 +26,7 @@ Copy-paste text for Devpost, the video script, and the submit checklist.
 
 Change Ripple is a Forge app (`manifest.yml`, Node 22 runtime, UI Kit) that integrates **Jira, Confluence and Rovo**:
 
-- **Jira:** `jira:issuePanel` (review panel on the change), `jira:workflowValidator` (release gate), `jira:globalPage` (home / demo loader), an `avi:jira:updated:issue` trigger (holds the gate when the change table is edited), Jira REST for revision tasks and links.
+- **Jira:** `jira:issuePanel` (review panel on the change), `jira:workflowValidator` (release gate), `jira:globalPage` (home page: demo loader and one-click release-gate setup through the workflows API), an `avi:jira:updated:issue` trigger (holds the gate when the change table is edited), Jira REST for revision tasks and links.
 - **Confluence:** `confluence:contentBylineItem` (the "Outdated by ECO-1" badge), live CQL search, page content, content properties (owner decisions).
 - **Rovo:** `rovo:agent` "Change Ripple" with four `rovo:action` modules.
 - Forge KVS for state. **Runs on Atlassian:** no remotes, no egress, no personal data stored.
@@ -55,7 +55,7 @@ Change Ripple reads the change table of an engineering change (ECO) in Jira and 
 - **Rovo agent "Change Ripple":** ask *"What does ECO-1 make stale?"*. It lists each page, the step or row, the current text, a suggested rewrite and why it matched. It spots **related equipment** with the same old value (FL-305) and asks before adding it to the change, so scope never widens silently. It can also create revision tasks and load a demo plant.
 - **Jira panel:** each page with its lines; **Include** or **Skip** (with a reason, e.g. "Historical record"); **Create revision tasks**, one per page, assigned to the page owner and linked to the change; a release-readiness banner.
 - **Confluence badge:** "Outdated by ECO-1" in the page byline, re-checked live, so it clears the moment the page is fixed. The page owner can say "Not needed for this page", which syncs back to Jira as a Skip.
-- **Release gate:** a workflow validator on the release transition. It blocks while lines are undecided or tasks are open, and when the tasks are closed it **re-reads the pages**: *"ECO-9 is closed, but SOP-031 still says: V-201 … 40"*. A closed task is not proof; the document is.
+- **Release gate:** a workflow validator on the release transition, turned on with one click from the app's home page. It blocks while lines are undecided or tasks are open, and when the tasks are closed it **re-reads the pages**: *"ECO-9 is closed, but SOP-031 still says: V-201 … 40"*. A closed task is not proof; the document is.
 - **Edit trigger:** editing the change table after analysis holds the gate until it is re-analysed.
 
 It is not hardcoded to one plant: two demo plants ship with it (assembly line: torque and valve openings; pharma tablet plant: drying temperature, press force and speed), and any change table with item / parameter / from / to works.
