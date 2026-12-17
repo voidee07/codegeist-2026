@@ -27,7 +27,9 @@ async function call(product, method, path, body, as = 'user') {
   if (!response.ok) {
     throw new ApiError(product, method, path.toString(), response.status, await response.text());
   }
-  return response.status === 204 ? null : response.json();
+  // Some writes (e.g. issueLink → 201) answer with an empty body.
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
 }
 
 // ---------------------------------------------------------------- Confluence

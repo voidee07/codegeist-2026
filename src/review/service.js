@@ -129,18 +129,26 @@ export async function markOutdated(issueKey) {
  */
 export async function markPages(issueKey, analysis) {
   const affected = analysis.pages.filter((p) => ['stale', 'review'].includes(pageStatus(p.findings)));
-  for (const page of affected) {
+  const facts = analysis.facts.map(({ entity, parameter, from, to, groups, aliases }) => ({ entity, parameter, from, to, groups, aliases }));
+  const markOne = async (page) => {
     const existing = await confluence.getPageProperty(page.pageId, PAGE_PROPERTY);
     const ecos = { ...(existing?.value?.ecos || {}) };
     ecos[issueKey] = {
       ...(ecos[issueKey]?.skipped ? { skipped: ecos[issueKey].skipped } : {}),
       summary: analysis.summary,
-      facts: analysis.facts.map(({ entity, parameter, from, to, groups, aliases }) => ({ entity, parameter, from, to, groups, aliases })),
+      facts,
       analyzedAt: analysis.analyzedAt,
     };
     await confluence.setPageProperty(page.pageId, PAGE_PROPERTY, { ecos });
+  };
+  // Pages are independent: write markers in parallel, 8 at a time; one
+  // failing page must not stop the others.
+  let failed = 0;
+  for (let i = 0; i < affected.length; i += 8) {
+    const results = await Promise.allSettled(affected.slice(i, i + 8).map(markOne));
+    for (const r of results) if (r.status === 'rejected') (failed += 1), logError('page-marker', r.reason, { eco: issueKey });
   }
-  logLine('page-marker', { eco: issueKey, pages: affected.length });
+  logLine('page-marker', { eco: issueKey, pages: affected.length, failed: failed || undefined });
 }
 
 const affectedPages = (pages) => pages.filter((p) => p.findings.some((f) => f.actionable));
