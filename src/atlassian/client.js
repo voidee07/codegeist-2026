@@ -191,6 +191,10 @@ export const jira = {
 
 /** For the workflow validator, which runs without a user session. */
 export const jiraAsApp = {
+  getIssue(key) {
+    return call('jira', 'GET', route`/rest/api/3/issue/${key}?fields=summary,description,labels`, undefined, 'app');
+  },
+
   async statusCategories(keys) {
     if (!keys.length) return {};
     const result = await call('jira', 'POST', route`/rest/api/3/search/jql`, {

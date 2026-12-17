@@ -19,6 +19,7 @@ import { pageStatus } from '../core/staleness.js';
 import { withDecisions, readiness, SKIP_REASONS } from '../core/review.js';
 import { logLine, logError } from '../core/log.js';
 import { loadAnalysis, createRevisionTasks, saveReadiness, reconcilePages } from '../review/service.js';
+import { friendlyWhere, documentOrder } from './view.js';
 
 const handlers = {};
 
@@ -62,9 +63,9 @@ async function buildView(issueKey, { refresh = false } = {}) {
         url: p.url,
         status: pageStatus(p.findings),
         task: tasks[p.pageId] ? { key: tasks[p.pageId].key, done: doneKeys.has(tasks[p.pageId].key) } : null,
-        findings: p.findings.map((f) => ({
+        findings: [...p.findings].sort((a, b) => documentOrder(a.id) - documentOrder(b.id)).map((f) => ({
           id: f.id,
-          where: f.label,
+          where: friendlyWhere(f.label),
           bucket: f.bucket,
           parameter: f.parameter,
           currentText: f.text,

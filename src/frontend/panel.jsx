@@ -20,21 +20,28 @@ import ForgeReconciler, {
   Spinner,
   Stack,
   Strong,
-  Tag,
-  TagGroup,
   Text,
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
+// Same words as the Confluence badge ("Outdated by ECO-1").
 const BUCKET = {
-  stale: { label: 'Stale', appearance: 'removed' },
-  review: { label: 'Needs review', appearance: 'moved' },
+  stale: { label: 'Outdated', appearance: 'removed' },
+  review: { label: 'Check', appearance: 'moved' },
   mention: { label: 'Mentions', appearance: 'default' },
   'up-to-date': { label: 'Up to date', appearance: 'success' },
 };
 
 const card = xcss({
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderRadius: 'border.radius',
+  padding: 'space.200',
+});
+
+const line = xcss({
   borderColor: 'color.border',
   borderStyle: 'solid',
   borderWidth: 'border.width',
@@ -48,104 +55,147 @@ const quote = xcss({
   padding: 'space.100',
 });
 
-function Finding({ finding, reasons, busy, onDecide }) {
-  const [skipping, setSkipping] = useState(false);
-  const bucket = BUCKET[finding.bucket] || BUCKET.mention;
-  const reasonLabel = reasons.find((r) => r.value === finding.reason)?.label;
-
+function Decision({ finding, reasons }) {
+  if (finding.decision === 'include') return <Lozenge appearance="inprogress">Will update</Lozenge>;
+  if (finding.decision !== 'skip') return null;
+  const reason = reasons.find((r) => r.value === finding.reason)?.label || finding.reason;
   return (
-    <Stack space="space.075">
-      <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Lozenge appearance={bucket.appearance}>{bucket.label}</Lozenge>
-        <Text>
-          <Strong>{finding.where}</Strong>
-        </Text>
-        {finding.decision === 'include' && <Lozenge appearance="inprogress">Included</Lozenge>}
-        {finding.decision === 'skip' && <Lozenge>{finding.skippedBy === 'page-owner' ? 'Skipped by page owner' : 'Skipped'}</Lozenge>}
-      </Inline>
-      {finding.decision === 'skip' && (
-        <Text>
-          <Em>Reason:</Em> {reasonLabel || finding.reason}
-        </Text>
-      )}
-      <Box xcss={quote}>
-        <Text>{finding.currentText}</Text>
-      </Box>
-      {finding.suggestedText && (
-        <Text>
-          <Em>Suggested:</Em> {finding.suggestedText}
-        </Text>
-      )}
-      {finding.aiCheck && (
-        <Text size="small">
-          <Em>{`AI check (advice only): ${finding.aiCheck.verdict === 'likely-stale' ? 'likely states the old value' : 'likely fine'}. ${finding.aiCheck.reason}`}</Em>
-        </Text>
-      )}
-      <TagGroup>
-        {(finding.chips || []).map((chip) => (
-          <Tag key={chip} text={chip} />
-        ))}
-      </TagGroup>
-      {finding.actionable && !skipping && (
-        <ButtonGroup label="Decision">
-          <Button
-            appearance={finding.decision === 'include' ? 'primary' : 'default'}
-            isDisabled={busy}
-            onClick={() => onDecide(finding.id, 'include')}
-          >
-            Include
-          </Button>
-          <Button
-            appearance={finding.decision === 'skip' ? 'primary' : 'default'}
-            isDisabled={busy}
-            onClick={() => setSkipping(true)}
-          >
-            Skip
-          </Button>
-        </ButtonGroup>
-      )}
-      {skipping && (
-        <Inline space="space.100" alignBlock="center">
-          <Box xcss={xcss({ width: '280px' })}>
-            <Select
-              placeholder="Why skip this?"
-              options={reasons}
-              onChange={(option) => {
-                setSkipping(false);
-                if (option) onDecide(finding.id, 'skip', option.value);
-              }}
-            />
-          </Box>
-          <Button appearance="subtle" onClick={() => setSkipping(false)}>
-            Cancel
-          </Button>
-        </Inline>
-      )}
-    </Stack>
+    <Text>
+      <Lozenge>{finding.skippedBy === 'page-owner' ? 'Skipped by page owner' : 'Skipped'}</Lozenge> {reason}
+    </Text>
   );
 }
 
+function Finding({ finding, pageStatus, reasons, busy, onDecide }) {
+  const [skipping, setSkipping] = useState(false);
+  const bucket = BUCKET[finding.bucket] || BUCKET.mention;
+  // Only label a line when it differs from its page ("Check" inside an "Outdated" page).
+  const showBucket = finding.bucket !== pageStatus;
+
+  return (
+    <Box xcss={line}>
+      <Stack space="space.100">
+        <Inline spread="space-between" alignBlock="center" shouldWrap>
+          <Inline space="space.100" alignBlock="center">
+            {showBucket && <Lozenge appearance={bucket.appearance}>{bucket.label}</Lozenge>}
+            <Text>
+              <Strong>{finding.where}</Strong>
+            </Text>
+          </Inline>
+          <Decision finding={finding} reasons={reasons} />
+        </Inline>
+
+        <Stack space="space.050">
+          <Text size="small">Now says</Text>
+          <Box xcss={quote}>
+            <Text>{finding.currentText}</Text>
+          </Box>
+        </Stack>
+        {finding.suggestedText && (
+          <Stack space="space.050">
+            <Text size="small">Change to</Text>
+            <Box xcss={quote}>
+              <Text>
+                <Strong>{finding.suggestedText}</Strong>
+              </Text>
+            </Box>
+          </Stack>
+        )}
+
+        {(finding.chips || []).length > 0 && (
+          <Text size="small">
+            <Em>{`Why: ${finding.chips.join(' · ')}`}</Em>
+          </Text>
+        )}
+        {finding.aiCheck && (
+          <Text size="small">
+            <Em>{`AI check (advice only): ${finding.aiCheck.verdict === 'likely-stale' ? 'likely states the old value' : 'likely fine'}. ${finding.aiCheck.reason}`}</Em>
+          </Text>
+        )}
+
+        {finding.actionable && !skipping && (
+          <ButtonGroup label="Decision">
+            <Button
+              appearance={finding.decision === 'include' ? 'primary' : 'default'}
+              isDisabled={busy}
+              onClick={() => onDecide(finding.id, 'include')}
+            >
+              Include
+            </Button>
+            <Button
+              appearance={finding.decision === 'skip' ? 'primary' : 'default'}
+              isDisabled={busy}
+              onClick={() => setSkipping(true)}
+            >
+              Skip
+            </Button>
+          </ButtonGroup>
+        )}
+        {skipping && (
+          <Inline space="space.100" alignBlock="center">
+            <Box xcss={xcss({ width: '280px' })}>
+              <Select
+                placeholder="Why is no update needed?"
+                options={reasons}
+                onChange={(option) => {
+                  setSkipping(false);
+                  if (option) onDecide(finding.id, 'skip', option.value);
+                }}
+              />
+            </Box>
+            <Button appearance="subtle" onClick={() => setSkipping(false)}>
+              Cancel
+            </Button>
+          </Inline>
+        )}
+      </Stack>
+    </Box>
+  );
+}
+
+/** All of the page's lines were skipped (by the engineer or the page owner). */
+const isSettled = (page) => {
+  const lines = page.findings.filter((f) => f.actionable);
+  return lines.length > 0 && lines.every((f) => f.decision === 'skip');
+};
+
 function PageCard({ page, reasons, busy, onDecide }) {
-  const bucket = BUCKET[page.status] || BUCKET.mention;
+  const settled = isSettled(page);
+  const [open, setOpen] = useState(!settled);
+  const bucket = settled ? { label: 'Not needed', appearance: 'default' } : BUCKET[page.status] || BUCKET.mention;
+  const lines = page.findings.filter((f) => f.actionable);
+  const skip = lines[0];
+  const summary = settled
+    ? `${skip.skippedBy === 'page-owner' ? 'Skipped by page owner' : 'Skipped'}: ${reasons.find((r) => r.value === skip.reason)?.label || skip.reason}`
+    : `${lines.length} line${lines.length === 1 ? '' : 's'} to check`;
   return (
     <Box xcss={card}>
       <Stack space="space.150">
         <Inline spread="space-between" alignBlock="center" shouldWrap>
-          <Inline space="space.100" alignBlock="center">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
             <Lozenge appearance={bucket.appearance} isBold>
               {bucket.label}
             </Lozenge>
             {page.url ? <Link href={page.url}>{page.title}</Link> : <Text>{page.title}</Text>}
+            <Text size="small">{summary}</Text>
           </Inline>
-          {page.task && (
-            <Lozenge appearance={page.task.done ? 'success' : 'inprogress'}>
-              {`${page.task.key} ${page.task.done ? 'done' : 'open'}`}
-            </Lozenge>
-          )}
+          <Inline space="space.100" alignBlock="center">
+            {page.task && (
+              <Lozenge appearance={page.task.done ? 'success' : 'inprogress'}>
+                {`Task ${page.task.key} ${page.task.done ? 'done' : 'open'}`}
+              </Lozenge>
+            )}
+            {settled && (
+              <Button appearance="subtle" onClick={() => setOpen(!open)}>
+                {open ? 'Hide lines' : 'Show lines'}
+              </Button>
+            )}
+          </Inline>
         </Inline>
-        {page.findings.map((finding) => (
-          <Finding key={finding.id} finding={finding} reasons={reasons} busy={busy} onDecide={onDecide} />
-        ))}
+        {open &&
+          lines.map((finding) => (
+            <Finding key={finding.id} finding={finding} pageStatus={page.status} reasons={reasons} busy={busy} onDecide={onDecide} />
+          ))}
       </Stack>
     </Box>
   );
@@ -209,7 +259,10 @@ const App = () => {
     );
   }
 
-  const actionablePages = (view.pages || []).filter((p) => p.findings.some((f) => f.actionable));
+  // Pages that still need work first; pages where every line was skipped last.
+  const actionablePages = (view.pages || [])
+    .filter((p) => p.findings.some((f) => f.actionable))
+    .sort((a, b) => Number(isSettled(a)) - Number(isSettled(b)));
   const infoPages = (view.pages || []).filter((p) => !p.findings.some((f) => f.actionable));
   const canCreate = view.readiness.tasksMissing > 0;
 

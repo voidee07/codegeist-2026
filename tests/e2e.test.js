@@ -177,6 +177,11 @@ describe('e2e: assembly plant, ECO-1 torque change', () => {
     }
   });
 
+  it('13b. revision tasks themselves pass the gate (same workflow)', async () => {
+    const task = env.site.state.issues.find((i) => i.labels.includes('ripple-eco-1'));
+    expect(await gate(task.key)).toEqual({ result: true });
+  });
+
   it('14. fixing a page clears its badge live', async () => {
     env.site.editPageText(SOP017, 'to 12 Nm', 'to 14 Nm');
     expect(await badge(SOP017)).toBe('Up to date with changes');
